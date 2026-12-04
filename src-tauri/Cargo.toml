@@ -37,7 +37,7 @@ tauri-plugin-deep-link = "2"
 
 # Декодер MP3 / AAC (M4A) / FLAC / WAV, чистый Rust: свой звуковой движок (engine.rs, эксклюзивный WASAPI — только Windows)
 # и края трека для «Пропускать тишину» / «Плавных переходов» (edges.rs — на всех системах, поэтому не в cfg(windows))
-symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "pcm", "wav"] }
+symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "pcm", "wav"] }
 
 # Только компьютер (Windows, Linux): на телефоне нет ни второй копии приложения, ни глобальных сочетаний клавиш,
 # ни списка системных шрифтов, а обновляется приложение через магазин / новый APK (lib.rs — модули под cfg(desktop))
