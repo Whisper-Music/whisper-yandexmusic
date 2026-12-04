@@ -1,13 +1,16 @@
 // cache.js — кэш приложения (Rust: src-tauri/src/cache.rs). Нескачанные треки на диске:
-//   * популярные — дослушанные 3 раза и больше (считает Rust), живут дольше всех, но не больше 70% кэша;
+//   * часто слушаемые (в Rust — «популярные») — дослушанные N раз и больше (считает Rust, по умолчанию 3), живут
+//     дольше всех, но держат не больше своей доли кэша (по умолчанию 70%);
 //   * текущий плейлист — уже проигранные треки того, что слушается сейчас (альбом, плейлист, лайки);
 //     переключился на другое — они удаляются (популярные остаются);
 //   * «Моя волна» — последние дослушанные треки волны (по умолчанию 20; Rust сам убирает старые).
 // Трек «дослушан», когда сыграла половина (или 4 минуты) — тогда Rust решает, класть ли его в кэш, и качает сам.
 // Играет кэш main.js → play(): тем же ymlocal://, что и скачанные (window.appCache.has). Без интернета — сразу из кэша.
-// Настройки — карточка «Кэш» во вкладке «Воспроизведение»: размер (Выкл — кэш очищен), «Сохранять текущий плейлист»,
-// сколько треков волны хранить; полоса — сколько места занято и чем.
-import { invoke } from "../app/base.js";
+// Настройки — карточка «Кэш» во вкладке «Воспроизведение»: приоритет «Популярные треки» (больше места Моей волне) /
+// «Любимые треки» (больше места часто слушаемым) — это наборы чисел PRESET; «Сохранять текущий плейлист»; полоса —
+// сколько места занято и чем. «Настроить подробно…» (openDetails, adopt #cacheMoreBox): общий размер (Выкл — кэш
+// очищен), сколько треков волны хранить, доля часто слушаемых, прослушиваний до «часто слушаемого», затухание.
+import { fill, invoke } from "../app/base.js";
 import { plural } from "../app/list.js";
 import { modal } from "../app/menu.js";
 import { trackMin } from "../library/downloads.js";
@@ -156,7 +159,24 @@ import { trackMin } from "../library/downloads.js";
       : i.count ? `${i.count} ${plural(i.count, ["трек", "трека", "треков"])} · занято ${mb(i.bytes)} из ${mb(i.limit_mb * 1024 * 1024)}`
       : "Пока пусто — треки появятся, когда ты их послушаешь.";
     paintBar(i);
+    paintMore(i);
     $c("cacheClear").disabled = !i.count;
+  }
+  // приоритет в карточке — готовые наборы; свои числа из «Настроить подробно…» не совпадут ни с одним — не горит ни один
+  const PRESET = { wave: { popShare: 40, waveMax: 50 }, fav: { popShare: 70, waveMax: 20 } };
+  const chips = (id, v, off) => { for (const b of $c(id)?.querySelectorAll(".chip") || []) { b.classList.toggle("active", +b.dataset.v === v); b.disabled = !!off; } };
+  function paintMore(i) {
+    const off = i.limit_mb === 0;
+    for (const [k, pr] of Object.entries(PRESET)) {
+      const b = $c("cacheMode")?.querySelector(`.chip[data-v="${k}"]`);
+      if (b) { b.classList.toggle("active", i.pop_share === pr.popShare && i.wave_max === pr.waveMax); b.disabled = off; }
+    }
+    const r = $c("cacheShare");
+    if (r && document.activeElement !== r) { r.value = String(i.pop_share); fill(r); }
+    if (r) r.disabled = off;
+    if ($c("cacheShareVal")) $c("cacheShareVal").textContent = (r ? r.value : i.pop_share) + "%";
+    chips("cachePlays", i.pop_plays, off);
+    chips("cacheHalf", Math.round(i.half_plays), off);
   }
   // полоса занятого места: популярные, плейлист, волна — доли от лимита; подпись под ней — сколько каждого
   function paintBar(i) {
@@ -177,7 +197,7 @@ import { trackMin } from "../library/downloads.js";
   }
   async function config(args) {
     try {
-      const left = await invoke("cache_config", { limitMb: null, playlist: null, waveMax: null, ...args });
+      const left = await invoke("cache_config", { limitMb: null, playlist: null, waveMax: null, popShare: null, popPlays: null, halfPlays: null, ...args });
       ids.clear(); for (const id of left) ids.add(String(id));
     } catch (e) { $c("cacheNote").textContent = "Не удалось сохранить: " + (e?.message || e); }
     refreshInfo();
@@ -194,6 +214,34 @@ import { trackMin } from "../library/downloads.js";
     $c("cacheWave").addEventListener("click", (e) => {
       const b = e.target.closest(".chip");
       if (b && !b.disabled) config({ waveMax: +b.dataset.v });
+    });
+    // приоритет: «Популярные треки» — больше места Моей волне, «Любимые треки» — часто слушаемым
+    $c("cacheMode")?.addEventListener("click", (e) => {
+      const b = e.target.closest(".chip");
+      const pr = b && !b.disabled && PRESET[b.dataset.v];
+      if (pr) config({ popShare: pr.popShare, waveMax: pr.waveMax });
+    });
+    // «Настроить подробно…»: блок #cacheMoreBox на время окна переезжает в него со всеми обработчиками
+    $c("cacheMore")?.addEventListener("click", () => {
+      window.openDetails?.({
+        title: "Кэш — подробно",
+        sub: "Сколько места занимает кэш и как он делит его между часто слушаемыми, текущим плейлистом и Моей волной",
+        adopt: [$c("cacheMoreBox")],
+      });
+      refreshInfo();
+    });
+    const share = $c("cacheShare");
+    if (share) {
+      share.addEventListener("input", () => { fill(share); $c("cacheShareVal").textContent = share.value + "%"; });
+      share.addEventListener("change", () => config({ popShare: +share.value }));
+    }
+    $c("cachePlays")?.addEventListener("click", (e) => {
+      const b = e.target.closest(".chip");
+      if (b && !b.disabled) config({ popPlays: +b.dataset.v });
+    });
+    $c("cacheHalf")?.addEventListener("click", (e) => {
+      const b = e.target.closest(".chip");
+      if (b && !b.disabled) config({ halfPlays: +b.dataset.v });
     });
     $c("cacheOpen").onclick = () => invoke("cache_open_dir").catch((e) => { $c("cacheNote").textContent = "Не удалось открыть папку: " + (e?.message || e); });
     $c("cacheClear").onclick = async () => {

@@ -1,0 +1,34 @@
+# Dependabot — обновления зависимостей пулл-реквестами. Раз в неделю, мелкие (minor/patch) — одним PR на экосистему,
+# чтобы не засыпать репозиторий; мажорные — отдельно, их смотреть внимательнее. Уязвимости (security updates)
+# приходят сразу, без расписания, если в настройках репозитория включены Dependabot security updates.
+version: 2
+updates:
+  # Rust: src-tauri/Cargo.toml и Cargo.lock
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: "Зависимости (Rust)" }
+    groups:
+      rust-minor:
+        update-types: [minor, patch]
+
+  # npm: сборка и тесты (Tauri CLI, Playwright) — в само приложение не попадают
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: "Зависимости (npm)" }
+    groups:
+      npm-minor:
+        update-types: [minor, patch]
+
+  # GitHub Actions: закреплены по SHA (в комментарии — версия), Dependabot обновляет и SHA, и комментарий
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: "Зависимости (Actions)" }
+    groups:
+      actions-minor:
+        update-types: [minor, patch]

@@ -27,7 +27,8 @@ import { GROUPS } from "../pages/wave.js";
   const SKIP = new Set(["ym_token", "ym_uid", "ym_liked_ids", "ym_disliked_ids", "ym_boot", "wa_index", "wa_index_mine", "wa_email",
   "ym_plays_pending", "ym_plays_cur",     // неотправленные отчёты о прослушиваниях: из копии ушли бы второй раз
   "ym_libsync",     // что этот компьютер уже отправил в библиотеку архива: на другом сочлось бы удалением всех треков
-  "ym_errlog"]);    // журнал ошибок — про этот компьютер
+  "ym_errlog",      // журнал ошибок — про этот компьютер
+  "whisper_remote"]);   // пульт (core/remote.js): номер этого устройства — у другого был бы тот же, и пульт их смешал бы
   const lsOk = (k) => typeof k === "string" && k.length > 0 && k.length <= 120 && !SECRET_RE.test(k) && !SKIP.has(k);
   // IndexedDB «whisper-edition» → группы копии
   const GROUPS = [

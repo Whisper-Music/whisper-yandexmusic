@@ -130,7 +130,8 @@ function syncIcons() {
   $("#play").innerHTML = playing ? ICON.pause : ICON.play;
   $("#fPlay").innerHTML = playing ? ICON.pause : ICON.play;
   // у гостя комнаты кнопка волны управляет треком комнаты
-  const ri = window.roomInfo?.(), waveOwn = wave.on || (!!ri && !ri.host && ri.follow);
+  // «Моя волна по скачанным» (без сети, player/core.js offlineFallback) — тоже волна: кнопка показывает её паузу
+  const ri = window.roomInfo?.(), waveOwn = wave.on || (!!ri && !ri.host && ri.follow) || (!!window.offWave && queue === window.offQueue);
   $("#waveBtn").innerHTML = waveOwn && playing ? ICON.pause : ICON.play;
   $("#waveBtn").classList.toggle("playing", waveOwn && playing);
   waveOrbitsSync();

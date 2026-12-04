@@ -146,7 +146,9 @@ pub fn check_url(raw: &str) -> Result<(String, Source), String> {
         }
         Source::SoundCloud => {
             if host == "on.soundcloud.com" {
-                // короткая ссылка из «Поделиться»: yt-dlp сам пройдёт перенаправление на soundcloud.com
+                // короткая ссылка из «Поделиться». yt-dlp её сам НЕ разберёт: у экстрактора soundcloud такого адреса нет,
+                // переход делает общий (generic), а он запрещён (--use-extractors). Раскрывает link_check → expand_short;
+                // здесь — только проверка вида
                 return match segs.as_slice() {
                     [code] if sc_name(code) && code.len() <= 40 => Ok((format!("https://on.soundcloud.com/{code}"), src)),
                     _ => Err("Короткая ссылка SoundCloud какая-то не такая".into()),
@@ -834,9 +836,52 @@ pub struct Checked {
     list: Option<String>,
 }
 
-/// Проверить ссылку до скачивания (интерфейс сразу говорит, что не так).
+/// Короткая ссылка SoundCloud (on.soundcloud.com/<код>) → полная soundcloud.com/автор/трек (или …/sets/…).
+/// Один запрос без перехода: адрес берётся из Location и принимается, только если ведёт на сам SoundCloud.
+/// Остальные ссылки возвращаются как есть.
+pub(crate) async fn expand_short(raw: &str) -> Result<String, String> {
+    let t = raw.trim();
+    let full = if t.contains("://") { t.to_string() } else { format!("https://{t}") };
+    let short = match Url::parse(&full) {
+        Ok(u) if u.host_str().map(|h| h.trim_end_matches('.').eq_ignore_ascii_case("on.soundcloud.com")) == Some(true) => u,
+        _ => return Ok(raw.to_string()),
+    };
+    let (checked, _) = check_url(short.as_str())?;   // вид «on.soundcloud.com/<код>» — иначе понятная ошибка
+    let proxy = tauri::async_runtime::spawn_blocking({
+        let c = checked.clone();
+        move || crate::proxy::for_url(&c)
+    })
+    .await
+    .unwrap_or(None);
+    let mut b = Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(20))
+        .redirect(redirect::Policy::none())
+        .user_agent(concat!("yandex-desktop/", env!("CARGO_PKG_VERSION")));
+    if let Some(p) = proxy.as_deref() {
+        b = b.proxy(Proxy::all(p).map_err(|e| format!("прокси {p} не подошёл: {e}"))?);
+    }
+    let client = b.build().map_err(|e| e.to_string())?;
+    let resp = client.get(&checked).send().await.map_err(|e| format!("SoundCloud не отвечает: {e}"))?;
+    let loc = resp
+        .headers()
+        .get("location")
+        .and_then(|v| v.to_str().ok())
+        .filter(|_| resp.status().is_redirection())
+        .ok_or("Короткая ссылка SoundCloud никуда не ведёт — возможно, трек удалили")?;
+    let to = Url::parse(&checked).and_then(|base| base.join(loc)).map_err(|_| "SoundCloud вернул странный адрес".to_string())?;
+    let host = to.host_str().unwrap_or("").to_ascii_lowercase();
+    if to.scheme() != "https" || !matches!(host.as_str(), "soundcloud.com" | "www.soundcloud.com" | "m.soundcloud.com") {
+        return Err("Короткая ссылка ведёт не на SoundCloud".into());
+    }
+    Ok(to.to_string())
+}
+
+/// Проверить ссылку до скачивания (интерфейс сразу говорит, что не так). Короткая ссылка SoundCloud сначала
+/// раскрывается — дальше (скачивание, плейлист) везде идёт полная.
 #[tauri::command]
-pub fn link_check(url: String) -> Result<Checked, String> {
+pub async fn link_check(url: String) -> Result<Checked, String> {
+    let url = expand_short(&url).await?;
     let list = crate::linkset::check_list(&url);
     match check_url(&url) {
         Ok((u, s)) => Ok(Checked { url: u, source: s.label(), list: list.map(|l| l.0) }),
@@ -948,6 +993,19 @@ mod tests {
         bad("https://www.youtube.com/@someone");
         bad("https://www.youtube.com/watch?v=short");
         bad("https://www.youtube.com/watch?v=jNQXAC9IVR\"");
+    }
+
+    /// cargo test --lib linkdl::tests::expand_real -- --ignored --nocapture (сеть; SC_SHORT — своя короткая ссылка)
+    #[test]
+    #[ignore]
+    fn expand_real() {
+        let link = std::env::var("SC_SHORT").unwrap_or_else(|_| "https://on.soundcloud.com/5V3VSrAvFmREiqqlim".into());
+        let full = tauri::async_runtime::block_on(expand_short(&link)).unwrap();
+        println!("{link} → {full}");
+        let (u, _) = check_url(&full).unwrap();
+        assert!(u.starts_with("https://soundcloud.com/"), "{u}");
+        // остальные ссылки не трогаются
+        assert_eq!(tauri::async_runtime::block_on(expand_short("https://youtu.be/jNQXAC9IVRw")).unwrap(), "https://youtu.be/jNQXAC9IVRw");
     }
 
     #[test]

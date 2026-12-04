@@ -6,8 +6,9 @@
 // current, needLoad… — переменные main.js, их модуль пишет по имени внутри функций. curLocal, curFromWa, loadAt,
 // loadPos, vizFullOn — свойства window: их читают другие скрипты (yandex.js, sound.js, mobile.js, keynav.js).
 // Наружу — через window в конце.
-import { COVER_W, fill, fmtTime, ICON, invoke, isNetErr, setText, wReport } from "../app/base.js";
+import { COVER_W, fill, fmtTime, ICON, invoke, isNetErr, setCover, setText, wReport } from "../app/base.js";
 import { albumOf, cover, fillArtists } from "../app/list.js";
+import { showToast } from "../app/menu.js";
 import { navigate, setTransit, syncIcons } from "../app/nav.js";
 import { backOnline, setOffline, suspectOffline } from "../app/offline.js";
 import { applySpeed } from "../app/trackmenu.js";
@@ -20,6 +21,7 @@ import { fitHead, markHeard, onQueueEnd, showNow, updateStBtn, waveFeedback, wav
 import { fillFull, fullResume } from "./full.js";
 import { isLiked, isStudio, refreshHearts } from "./like.js";
 import { buildOrder, effRepeat, nextIndex, prevIndex, updateModes } from "./modes.js";
+import { volGain } from "./volcurve.js";
 import { orbReset, vizFrame, waveOrbitsSync } from "./viz.js";
 const $ = (s) => document.querySelector(s);
 
@@ -57,7 +59,7 @@ let coverWant = "", coverRaf = 0;
 function swapCover(src) {
   if (document.hidden) {
     if (coverRaf) { cancelAnimationFrame(coverRaf); coverRaf = 0; }
-    ++coverSeq; const el = $("#cover"); el.classList.remove("flip-out", "flip-in"); el.src = src || COVER_W; return;
+    ++coverSeq; const el = $("#cover"); el.classList.remove("flip-out", "flip-in"); setCover(el, src); return;
   }
   coverWant = src;            // несколько смен за кадр (быстро листают) — берётся последняя
   if (!coverRaf) coverRaf = requestAnimationFrame(() => { coverRaf = 0; swapCoverNow(coverWant); });
@@ -66,18 +68,19 @@ async function swapCoverNow(src) {
   src = src || COVER_W;           // нет обложки (или офлайн) — сразу заглушка, без запроса
   const el = $("#cover"), my = ++coverSeq;
   el.classList.remove("flip-out", "flip-in");
-  if (!el.getAttribute("src") || el.getAttribute("src") === src || document.hidden || !el.getAnimations) { el.src = src; return; }
+  // setCover (base.js): пока новая не загрузилась — не старая обложка, а заглушка (без сети это заметно)
+  if (!el.getAttribute("src") || el.getAttribute("src") === src || document.hidden || !el.getAnimations) { setCover(el, src); return; }
   const before = el.getAnimations();
   el.classList.add("flip-out");
   const out = newAnims(el, before);
-  if (!out.length) { el.classList.remove("flip-out"); el.src = src; return; }
+  if (!out.length) { el.classList.remove("flip-out"); setCover(el, src); return; }
   const pre = new Image(); pre.src = src;
   await Promise.all([
     Promise.all(out.map((a) => a.finished)).catch(() => {}),
     Promise.race([pre.decode().catch(() => {}), new Promise((r) => setTimeout(r, 600))]),
   ]);
   if (my !== coverSeq) return;
-  el.src = src;
+  setCover(el, src);
   el.classList.remove("flip-out");
   const b2 = el.getAnimations();
   el.classList.add("flip-in");
@@ -108,7 +111,7 @@ function showTrack(t, pos = 0) {
   const dur = (t.durationMs || 0) / 1000;
   $("#tCur").textContent = fmtTime(pos); $("#tDur").textContent = fmtTime(dur);
   $("#seek").value = dur ? (pos / dur) * 1000 : 0; fill($("#seek"));
-  if (wave.on || window.roomInfo?.()) showNow(t);
+  if (wave.on || offWaveOn() || window.roomInfo?.()) showNow(t);
   else if (!$("#wavePage").hidden) waveHead();         // волна выключилась — не оставлять наверху старое название
   step("время");
   refreshHearts(); step("сердечки");
@@ -132,9 +135,34 @@ function saveLast(pos = 0) {
 }
 window.addEventListener("pagehide", () => saveLast(audio ? audio.currentTime : 0));
 
+// Пауза, которую попросили, пока трек грузится (номер загрузки playSeq): play() его тогда загрузит, но не включит
+window.pauseReq = 0;
 function togglePlay() {
-  if (needLoad) { const p = resumePos; resumePos = 0; play(current, p); return; }
-  audio.paused ? audio.play() : audio.pause();
+  if (needLoad) { window.pauseReq = 0; const p = resumePos; resumePos = 0; play(current, p); return; }
+  // трек ещё грузится: «Пауза» — не включать его, когда загрузится; повторное нажатие — всё-таки включить
+  if (loadAt && audio?.paused) { window.pauseReq = window.pauseReq === playSeq ? 0 : playSeq; syncIcons(); return; }
+  if (!audio.paused) { audio.pause(); return; }
+  resumePaused();
+}
+// «Играть» после паузы. На телефоне трек идёт через звуковой граф, а его Android усыпляет, пока звук забрало другое
+// приложение (TikTok, звонок) или приложение долго в фоне: плеер «играет» в спящий граф — тишина, и помогало только
+// переключить трек (там граф будят заново). Поэтому граф будим и здесь; не проснулся, докачка оборвалась
+// (ссылка протухла за паузу) или плеер в ошибке — загружаем этот же трек заново с того же места.
+async function resumePaused() {
+  const a = audio, t = queue[current], pos = a.currentTime || 0;
+  const reload = () => { if (a === audio && t && queue[current] === t) play(current, pos, true); };
+  const st = a._stream && a._stream.url === a.src ? a._stream : null;
+  if (a.error || st?.failed) return reload();
+  if (audioViz && actx && actx.state !== "running") {
+    await Promise.race([actx.resume().catch(() => {}), sleepMs(1500)]);
+    if (a !== audio) return;
+    if (actx?.state !== "running") return reload();
+  }
+  try { await a.play(); } catch (e) { if (e?.name !== "AbortError") reload(); return; }
+  // Страховка: плеер говорит «играю», а место в треке не двигается (данные трека отпущены, а догрузка не идёт) —
+  // через 4 с загружаем трек заново с того же места, не дожидаясь 20-секундного сторожа.
+  const t0 = a.currentTime;
+  setTimeout(() => { if (a === audio && !a.paused && !a.seeking && a.currentTime === t0 && !loadAt) reload(); }, 4000);
 }
 
 async function restorePlayer() {
@@ -271,7 +299,10 @@ async function play(i, resumeAt = 0, isRetry = false, hold = false) {
       src = await directLink(t.id);
       if (my !== playSeq) return;
       // телефон: не ждать весь файл — куски в MediaSource, звук после первого (mobile/stream.js)
-      const part = wantViz && window.mobileStream ? (await ctxReady(), window.mobileStream(audio, src, (t.durationMs || 0) / 1000)) : null;
+      // (start — продолжить с места после перезапуска; relink — свежая ссылка, если старая протухла за долгую паузу)
+      const part = wantViz && window.mobileStream
+        ? (await ctxReady(), window.mobileStream(audio, src, (t.durationMs || 0) / 1000, { start: resumeAt, relink: () => directLink(t.id) }))
+        : null;
       if (part) src = part;
       else if (wantViz) {
         const buf = await invoke("fetch_bytes", { url: src });
@@ -297,6 +328,13 @@ async function play(i, resumeAt = 0, isRetry = false, hold = false) {
       return;
     }
     window.perfMark?.("play:call");
+    // пока грузился, попросили паузу (наушники отключили, нажали «Пауза») — трек готов, но не играет
+    if (window.pauseReq === my) {
+      window.pauseReq = 0;
+      if (!audio._native) audio.preload = "auto";
+      playFail = 0; loadAt = 0; setTransit(false); syncIcons();
+      return;
+    }
     try { await audio.play(); playFail = 0; }
     catch (err) {
       if (my !== playSeq) return;
@@ -349,12 +387,17 @@ async function play(i, resumeAt = 0, isRetry = false, hold = false) {
     // играем этот же трек обычным путём
     if (e?.name === "EngineFallback") return play(i, resumeAt, true);
     const net = !curLocal && !curFromWa && isNetErr(e);
+    const fromWave = wave.on;
     // где проблема (errinfo.js): Яндекс, сеть, устройство, декодер, файл, архив — показываем вместо сырого текста
     const why = window.errExplain?.(e, { local: curLocal, wa: curFromWa, native: !!audio?._native, media: audio?.error, track: t });
     $("#status").title = why ? why.raw : "";
+    // Ошибка сети — сначала быстрая проверка связи (не дольше ~4 с, offline.js): без неё два повтора с таймаутами
+    // по 10 с держали плеер в тишине полминуты, прежде чем переключиться на скачанное.
+    if (net && !offline && navigator.onLine) { await suspectOffline(); if (my !== playSeq) return; }
     // Сбой загрузки (ссылка протухла, сеть мигнула): два повтора с новой ссылкой, потом в волне — следующий трек.
-    // Уже известно, что сети нет, — не повторяем, сразу ищем замену среди скачанного.
-    if (!curLocal && !(net && (offline || !navigator.onLine)) && ++playFail <= 2) {
+    // Уже известно, что сети нет, — не повторяем, сразу ищем замену среди скачанного. Волна не загрузилась
+    // из-за сети — тоже без повторов: сразу «Моя волна по скачанным» (offlineFallback).
+    if (!curLocal && !(net && (offline || !navigator.onLine || fromWave)) && ++playFail <= 2) {
       $("#status").textContent = `Не удалось загрузить трек${why ? ` (${why.short})` : ""} — повторная попытка…`;
       setTimeout(() => { if (my === playSeq) play(i, resumeAt, true); }, playFail * 2000);
       return;
@@ -368,7 +411,7 @@ async function play(i, resumeAt = 0, isRetry = false, hold = false) {
     if (net) {
       await suspectOffline();          // офлайн включится, только если недоступен и архив
       if (my !== playSeq) return;
-      if (await offlineFallback(i, my)) return;
+      if (await offlineFallback(i, my, fromWave)) return;
       if (my !== playSeq) return;
     }
     // Ничего не играет: плеер очищается, а «Играть» заново загружает именно этот трек (а не включает прошлый).
@@ -389,9 +432,13 @@ function stopForRetry(pos = 0) {
 // Без сети: вместо трека, которого нет на диске, — ближайший следующий скачанный из текущей очереди;
 // таких нет — очередь из всех скачанных (лайкнутые первыми, как «Лайки» без сети). Волна при этом ставится на паузу:
 // её очередь сохраняется, и кнопка «Моя волна» продолжит её, когда связь вернётся.
+// asWave — вместо волны (она не загрузилась): «Моя волна по скачанным» — все скачанные вперемешку, на странице
+// волны подпись «По скачанным» (pages/wave.js → offWaveOn). Её очередь — та же offQueue.
 window.offQueue = null;        // список скачанного, когда сеть пропала (его проверяет и pages/wave.js)
-async function offlineFallback(i, my) {
-  for (let k = i + 1; k < queue.length; k++) {
+window.offWave = false;        // offQueue играет как «Моя волна по скачанным»
+const offWaveOn = () => !!offWave && !!offQueue && queue === offQueue;
+async function offlineFallback(i, my, asWave = false) {
+  if (!asWave) for (let k = i + 1; k < queue.length; k++) {
     const id = String(queue[k].id);
     if (got.has(id) || window.appCache?.has(id)) {           // скачанный или из кэша приложения (cache.js)
       $("#status").textContent = offline ? "" : "Трек не загрузился — играет следующий скачанный";
@@ -400,12 +447,19 @@ async function offlineFallback(i, my) {
     }
   }
   if (queue === offQueue) return false;           // уже играем скачанное и оно кончилось — не крутимся по кругу
-  const tracks = await offlineLikes();
+  let tracks = await offlineLikes();
   if (my !== playSeq || !tracks.length) return false;
-  if (wave.on) { wave.on = false; updateStBtn(); }
+  if (asWave) {
+    tracks = tracks.slice();
+    for (let k = tracks.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [tracks[k], tracks[j]] = [tracks[j], tracks[k]]; }
+  }
+  if (wave.on) wave.on = false;
   playCtx = "likes"; playAlbum = null;
   queue = offQueue = tracks;
-  $("#status").textContent = offline ? "" : `Трек не загрузился — играют скачанные треки (${tracks.length})`;
+  offWave = asWave;
+  updateStBtn();
+  $("#status").textContent = offline || asWave ? "" : `Трек не загрузился — играют скачанные треки (${tracks.length})`;
+  if (asWave && !offline) showToast("Волна не загрузилась — играет Моя волна по скачанным", 4000);
   play(0);
   return true;
 }
@@ -473,14 +527,15 @@ setInterval(() => {
 // нормализация работает узлом усиления, и плеер играет с громкостью пользователя.
 // Свой движок (эксклюзивный режим) — цифровая громкость: нормализация может и поднимать (до ×4), без графа.
 function outVol(a = audio) {
-  // × «плавный переход» на стыке треков (transitions.js): конец затихает или начало входит тише
-  const v = volume * (window.normElK ? window.normElK(a) : 1) * (window.xfK ? window.xfK(a) : 1);
+  // × «плавный переход» на стыке треков (transitions.js): конец затихает или начало входит тише.
+  // volume — положение ползунка; громкость из него — по выбранной шкале (volcurve.js: по экспоненте или линейно)
+  const v = volGain() * (window.normElK ? window.normElK(a) : 1) * (window.xfK ? window.xfK(a) : 1);
   return Math.max(0, Math.min(a?._native ? 4 : 1, v));
 }
 function makeAudio(useViz, nat = false) {
   const a = nat && window.cast?.on() ? window.cast.create() : nat && window.engine ? window.engine.create() : new Audio();
   if (a._native) useViz = false;
-  a.volume = volume;
+  a.volume = Math.min(1, volGain());
   applySpeed(a);
   a.onplay = syncIcons;
   // конец трека: браузер сначала шлёт pause, потом ended. Этот pause — не остановка: ended сразу включит следующий
@@ -533,7 +588,10 @@ function makeAudio(useViz, nat = false) {
     }
   };
   if (useViz) {
-    actx ||= new AudioContext();
+    // Телефон: буфер звука побольше (latencyHint "playback"). С маленьким, как для игр и звонков, звук на полсекунды
+    // пропадал, когда сворачивали приложение, гасили экран или подключали наушники: системе в этот момент не до нас,
+    // и короткий буфер успевал кончиться. Задержка — доли секунды, для музыки незаметна (визуализатор чуть запаздывает).
+    actx ||= new AudioContext(window.isMobile ? { latencyHint: "playback" } : undefined);
     if (!analyser) {
       analyser = actx.createAnalyser();
       analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.35;      // меньше сглаживания — удары не «размазываются»
@@ -669,5 +727,5 @@ $("#prev").onclick = () => {
 };
 
 export { refreshPlayerBtns, directLink, markPlaying, swapCover, showTrack, saveLast, togglePlay, restorePlayer, play, stopForRetry,
-  offlineFallback, ctxReady, recoverPlayback, outVol, makeAudio, vizWanted, applyViz, ensureVizAudio, vizStart, vizStop, setVizFull,
+  offlineFallback, offWaveOn, ctxReady, recoverPlayback, outVol, makeAudio, vizWanted, applyViz, ensureVizAudio, vizStart, vizStop, setVizFull,
   vfPoke, LOCAL_BASE, sleepMs, rgba };

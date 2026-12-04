@@ -3,7 +3,7 @@
 import { el } from "./sections.js";             // el(тег, класс, текст) — общий помощник мобильных модулей
 import { showToast } from "../app/menu.js";
 import { suspectOffline } from "../app/offline.js";
-import { offlineFallback } from "../player/core.js";
+import { offlineFallback, offWaveOn } from "../player/core.js";
 import { closeFull, fullPeek, openFull, setFullMode } from "../player/full.js";
 const root = document.documentElement;
 
@@ -110,11 +110,16 @@ function stallGuard() {
     if (!a || a.paused || a._native || local || loading || busy) { since = 0; lastT = -1; return; }
     if (a.currentTime !== lastT) { lastT = a.currentTime; since = 0; return; }
     since += 2000;
-    if (since < 10000) return;
+    // сети уже нет (Android сообщает сразу — MainActivity.watchNetwork) или докачка оборвалась — ждать 10 с незачем
+    let gone = !navigator.onLine || !!(a._stream && a._stream.url === a.src && a._stream.failed);
+    try { gone ||= !!offline; } catch {}
+    if (since < (gone ? 2000 : 10000)) return;
     busy = true; since = 0;
     try {
       const seq = playSeq;
-      if (await suspectOffline() && seq === playSeq) await offlineFallback(current, seq);
+      let asWave = false;
+      try { asWave = !!wave?.on; } catch {}
+      if (await suspectOffline() && seq === playSeq) await offlineFallback(current, seq, asWave);
     } catch {} finally { busy = false; }
   }, 2000);
 }
@@ -127,7 +132,7 @@ function waveHere() {
   if (!main) return;
   const upd = () => {
     let on = false;
-    try { on = typeof wave === "object" && !!wave?.on; } catch {}
+    try { on = (typeof wave === "object" && !!wave?.on) || offWaveOn(); } catch {}
     root.classList.toggle("m-wavehere", main.dataset.page === "wave" && on);
   };
   new MutationObserver(upd).observe(main, { attributes: true, attributeFilter: ["data-page"] });
@@ -146,9 +151,57 @@ function waveHere() {
   });
 }
 
+// ---------- плеер на весь экран: шапка ----------
+// Как на макете: полоска «потяни вниз», слева «свернуть», по центру — откуда играет («Моя волна · Рок», «Играет из
+// альбома · …», «Мне нравится»), справа «⋯» — меню трека (то же, что #pMore в мини-плеере). Своя стрелка вместо
+// #fClose: тот на компьютере крестик в углу, здесь он спрятан (03-player.css).
+function playFrom() {
+  let ri = null, offW = false, al = null, ctx = "other", w = null;
+  try { ri = window.roomInfo?.(); offW = offWaveOn(); al = playAlbum; ctx = playCtx; w = wave; } catch {}
+  if (ri) return ["Слушать вместе", ri.code ? `Комната ${ri.code}` : ""];
+  if (offW) return ["Моя волна", "По скачанным"];
+  if (w?.on) return ["Моя волна", w.album?.title ? `по «${w.album.title}»` : w.name || ""];
+  if (al?.track) return ["Из поиска", ""];
+  if (al) return ["Играет из альбома", al.title || ""];
+  if (ctx === "likes") return ["Играет из", "Мне нравится"];
+  if (ctx === "playlist") return ["Играет из плейлиста", ""];
+  if (ctx === "search") return ["Из поиска", ""];
+  return ["Сейчас играет", ""];
+}
+function fullTop() {
+  const wrap = document.querySelector("#full .fwrap"), full = document.getElementById("full");
+  if (!wrap || wrap.querySelector(".mftop")) return;
+  const top = el("div", "mftop");
+  const grab = el("i", "mfgrab"); grab.setAttribute("aria-hidden", "true");
+  const down = el("button", "mftbtn mfdown"); down.type = "button"; down.title = "Свернуть"; down.setAttribute("aria-label", "Свернуть");
+  down.append(el("span", "mpico i-down"));
+  down.onclick = (e) => { e.stopPropagation(); closeFullSafe(); };
+  const mid = el("div", "mffrom"), k = el("span", "mfkick"), t = el("b", "mfsrc");
+  t.setAttribute("data-noi18n", "");            // название альбома или жанра — как есть
+  mid.append(k, t);
+  const more = el("button", "mftbtn mfmore"); more.type = "button"; more.title = "Ещё"; more.setAttribute("aria-label", "Ещё");
+  more.append(el("span", "mpico i-more"));
+  more.onclick = (e) => {
+    e.stopPropagation();
+    const m = document.getElementById("pMore");
+    if (!m || m.disabled) return;
+    closeFullSafe(); m.click();
+  };
+  top.append(grab, down, mid, more);
+  wrap.prepend(top);
+  const paint = () => {
+    if (full.hidden) return;
+    const [a, b] = playFrom();
+    k.textContent = a; t.textContent = b; t.hidden = !b;
+  };
+  new MutationObserver(paint).observe(full, { attributes: true, attributeFilter: ["hidden"] });
+  try { window.Whisper?.on?.("track", paint); } catch {}
+  paint();
+}
+
 // ---------- плеер на весь экран: подписанные кнопки внизу ----------
-// Очередь, Караоке (текст песни), Слушать вместе, Сон, «Ещё» — те же кнопки приложения, только крупно и с подписью;
-// в мини-плеере их нет (там — лайк, пуск и следующий)
+// Очередь, Текст (песни), Слушать вместе, Сон — те же кнопки приложения, только крупно и с подписью; «Ещё» — в шапке
+// справа (fullTop). В мини-плеере их нет (там — лайк, пуск и следующий)
 function fullActions() {
   const wrap = document.querySelector("#full .fwrap");
   if (!wrap || wrap.querySelector(".mfacts")) return;
@@ -161,18 +214,13 @@ function fullActions() {
     return b;
   };
   act("i-queue", "Очередь", () => { closeFullSafe(); window.qToggle?.(); });
-  const kar = act("i-lyrics", "Караоке", lyricsToggle);
+  const kar = act("i-lyrics", "Текст", lyricsToggle);
   // текст на экране — кнопка подсвечена (режим меняют и сама кнопка, и щелчок по обложке, и main.js при смене трека)
   const full = document.getElementById("full");
   const mark = () => { const on = full?.dataset.mode === "lyrics"; kar.classList.toggle("on", on); kar.setAttribute("aria-pressed", on ? "true" : "false"); };
   if (full) { mark(); new MutationObserver(mark).observe(full, { attributes: true, attributeFilter: ["data-mode"] }); }
   act("i-together", "Вместе", () => { closeFullSafe(); document.getElementById("togetherBtn")?.click(); });
   act("i-sleep", "Сон", () => { closeFullSafe(); document.getElementById("sleepBtn")?.click(); });
-  act("i-more", "Ещё", (b) => {
-    const m = document.getElementById("pMore");
-    if (!m || m.disabled) return;
-    closeFullSafe(); m.click();
-  });
   wrap.append(box);
 }
 const closeFullSafe = () => { try { if (typeof closeFull === "function") closeFull(); } catch {} };
@@ -213,4 +261,4 @@ function playerSwipes() {
   });
 }
 
-export { seekBar, backToFull, fullModes, stallGuard, waveHere, fullActions, playerSwipes };
+export { seekBar, backToFull, fullModes, stallGuard, waveHere, fullTop, fullActions, playerSwipes };

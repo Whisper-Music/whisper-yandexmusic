@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- есть ли сеть (MainActivity.watchNetwork): без этого страница узнавала об обрыве только по таймаутам -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- музыка в фоне: служба воспроизведения и её уведомление (MediaService.kt) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

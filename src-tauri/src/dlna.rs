@@ -422,7 +422,6 @@ pub struct Media {
 pub struct Server {
     pub port: u16,
     pub ip: Ipv4Addr,
-    pub tv: Ipv4Addr,
     /// текущий трек и следующий (для «Далее» на пульте) — не больше двух
     pub media: Arc<Mutex<Vec<Media>>>,
     stop: Arc<AtomicBool>,
@@ -455,7 +454,8 @@ impl Server {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(Server { port, ip, tv, media, stop })
+        // адрес телевизора нужен только потоку приёма (пускает лишь его) — в самом Server не хранится
+        Ok(Server { port, ip, media, stop })
     }
 }
 impl Drop for Server {

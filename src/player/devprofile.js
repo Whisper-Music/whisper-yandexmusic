@@ -22,6 +22,13 @@ import { setVol } from "./volume.js";
   };
   for (const [k, p] of Object.entries(st.map)) if (!p || typeof p !== "object" || typeof p.name !== "string") delete st.map[k];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  // шкала громкости сменилась (volcurve.js) — запомненные громкости устройств пересчитываются: на слух те же
+  window.addEventListener("whisper:volcurve", (e) => {
+    const c = e.detail?.conv;
+    if (typeof c !== "function") return;
+    for (const p of Object.values(st.map)) if (typeof p.vol === "number" && isFinite(p.vol)) p.vol = Math.round(c(p.vol) * 100) / 100;
+    save();
+  });
   const keyOf = (name) => String(name).trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120);
   const NORM = { off: "без нормализации", track: "нормализация по трекам", album: "нормализация по альбому", auto: "нормализация авто" };
 
@@ -129,34 +136,10 @@ import { setVol } from "./volume.js";
   // при запуске — без сообщения: если играли на другом устройстве, просто подставляем его настройки
   setTimeout(() => check(true), 1500);
 
-  // ---------- карточка «Профили устройств» ----------
+  // ---------- выключатель «Свои настройки звука для каждого устройства» (#dpOn в карточке «Устройство вывода») ----------
+  // Списка запомненных устройств в настройках нет: профили работают сами, что подставилось — видно в тосте.
   const $d = (id) => document.getElementById(id);
-  function paint() {
-    const sw = $d("dpOn"); if (sw) sw.checked = st.on;
-    const box = $d("dpList");
-    if (!box) return;
-    box.textContent = "";
-    box.hidden = !st.on;
-    const keys = Object.keys(st.map).sort((a, b) => (a === st.cur ? -1 : b === st.cur ? 1 : (st.map[b].at || 0) - (st.map[a].at || 0)));
-    for (const k of keys) {
-      const p = st.map[k];
-      const row = document.createElement("div"); row.className = "outdev dprow" + (k === st.cur ? " on" : "");
-      const dot = document.createElement("i"); dot.className = "odot";
-      const t = document.createElement("span"); t.className = "olbl"; t.textContent = p.name; t.title = p.name;
-      const sm = document.createElement("small"); sm.textContent = k === st.cur ? "играет сейчас" : describe(p);
-      row.append(dot, t, sm);
-      if (k !== st.cur) {
-        const x = document.createElement("button"); x.type = "button"; x.className = "dpx"; x.textContent = "✕";
-        x.title = "Забыть настройки этого устройства";
-        x.onclick = () => { delete st.map[k]; save(); paint(); };
-        row.append(x);
-      }
-      box.append(row);
-    }
-    const n = $d("dpNote");
-    if (n) n.textContent = !st.on ? "Выключено: громкость и звук общие для всех устройств."
-      : !keys.length ? "Пока ни одного устройства — профиль появится, как только заиграет звук." : "";
-  }
+  function paint() { const sw = $d("dpOn"); if (sw) sw.checked = st.on; }
   $d("dpOn")?.addEventListener("change", (e) => {
     st.on = e.target.checked;
     if (st.on) { st.cur = ""; check(true); }      // включили — текущие настройки становятся профилем текущего устройства

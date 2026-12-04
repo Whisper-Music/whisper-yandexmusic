@@ -1,8 +1,9 @@
 // Телефон: запуск всего мобильного — по порядку, как раньше в mobile.js. На компьютере не делает ничего.
 import { mobileWords, styleRescue } from "./words.js";
 import { navBar, profilePage, rowTap, swipes, toastSpot, wavePage } from "./sections.js";
-import { backToFull, fullActions, fullModes, playerSwipes, seekBar, stallGuard, waveHere } from "./player.js";
+import { backToFull, fullActions, fullModes, fullTop, playerSwipes, seekBar, stallGuard, waveHere } from "./player.js";
 import { autoDl, incoming, oldWebView } from "./extras.js";
+import { pullRefresh } from "./pull.js";
 // зовёт mobile/mobile.js по DOMContentLoaded (его слушатель — первый, как и раньше)
 if (window.isMobile) window.mobileStart = () => {
   // плеер внизу маленький: по названию трека, как и по обложке, открывается плеер на весь экран
@@ -28,8 +29,10 @@ if (window.isMobile) window.mobileStart = () => {
   navBar();
   profilePage();
   wavePage();
+  fullTop();
   fullActions();
   swipes();
+  pullRefresh();
   playerSwipes();
   waveHere();
   incoming();                             // приложение открыли файлом темы (из Telegram и т. п.)

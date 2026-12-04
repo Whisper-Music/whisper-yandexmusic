@@ -4,7 +4,7 @@ import { closeTrackMenu, menuAlive, menuHead, menuItem, menuNote, menuReset, mod
 import { goTop, renderTabs, resetView, setActive, setHead } from "./nav.js";
 import { openTrackMenu, setSpeed, trackMenuMain } from "./trackmenu.js";
 import { syncGotRow, trackMin } from "../library/downloads.js";
-import { sty } from "../look/config.js";
+import { applyCfg, saveCfg, sty, syncControls } from "../look/config.js";
 import { directLink, play, saveLast, togglePlay } from "../player/core.js";
 import { fetchLyrics } from "../player/full.js";
 import { isLiked, setHeart, toggleDislike, toggleLike } from "../player/like.js";
@@ -226,8 +226,11 @@ import { setVol } from "../player/volume.js";
     context: () => (wave.on ? { type: "radio", id: wave.seed, title: wave.name || wave.album?.title || "Моя волна" }
       : playAlbum ? { type: "album", id: String(playAlbum.id), title: playAlbum.title || "" }
       : { type: playCtx || "other", id: "", title: "" }),
-    play: () => { if (needLoad || !audio) return togglePlay(); if (audio.paused) return audio.play().catch(() => {}); },
-    pause: () => { if (ready() && !audio.paused) audio.pause(); },
+    // пуск после паузы — через togglePlay: там будится звуковой граф и перезагружается протухший поток (core.js)
+    play: () => { if (needLoad || !audio || audio.paused) return togglePlay(); },
+    // пауза, пока трек ещё грузится (отключили наушники, машина заглохла посреди переключения): play() не включит
+    // его, когда загрузится (core.js → pauseReq), — раньше музыка в этот момент шла на динамик телефона
+    pause: () => { if (loadAt && !needLoad) window.pauseReq = playSeq; if (ready() && !audio.paused) audio.pause(); },
     setRate: (r) => setSpeed(r),
     playTrack: (t, { at, hold, context }) => { wave.on = false; queue = [t.raw || t]; playCtx = context || "other"; playAlbum = null; return play(0, at, false, hold); },
     reload: (at, hold) => play(current, at, false, hold),
@@ -249,6 +252,12 @@ import { setVol } from "../player/volume.js";
     // длина ещё неизвестна (трек только что загружен без звука) — ставим как есть, браузер дотянет сам
     seek: (s) => { if (!ready()) return; audio.currentTime = isFinite(audio.duration) ? Math.min(s, Math.max(0, audio.duration - 0.25)) : s; },
     setVolume: (v) => setVol(v),
+    // пульт (core/remote.js): режимы — теми же кнопками плеера, что и мышью (свой порядок перемешивания — у main.js)
+    setShuffle: (on) => { const b = $y("#shuffleBtn"); if (b && !b.disabled && W.player.state().modes.shuffle !== on) b.click(); },
+    setRepeat: (n) => {
+      const b = $y("#repeatBtn");
+      for (let i = 0; b && !b.disabled && i < 3 && W.player.state().modes.repeat !== n; i++) b.click();
+    },
     like: (t) => toggleLike(t?.raw || queue[current]),
     dislike: (t) => toggleDislike(t?.raw || queue[current]),
   });
@@ -371,6 +380,14 @@ import { setVol } from "../player/volume.js";
     // «Темы комнаты» (core/together.js): текущий стиль файлом .wmt и установка присланной темы (theme.js)
     themeExport: () => window.wmtExportCurrent?.() ?? null,
     themeImport: (bytes) => window.wmtImport?.(bytes) ?? false,
+    // пульт (core/remote.js): стили этого приложения — встроенные и свои темы; переключить по id
+    styles: () => [["neon", "Неон"], ["royal", "Королевский"], ["steam", "Стимпанк"], ["lolitta", "Lolitta"],
+      ...(cfg.themes || []).map((t) => [t.id, t.name])].map(([id, name]) => ({ id, name: String(name || id), current: id === cfg.style, builtin: !cfg.themes?.some((t) => t.id === id) })),
+    setStyle: (id) => {
+      const ok = ["neon", "royal", "steam", "lolitta"].includes(id) || (cfg.themes || []).some((t) => t.id === id);
+      if (ok && id !== cfg.style) { cfg.style = id; applyCfg(); saveCfg(); syncControls(); }
+      return cfg.style === id;
+    },
     sleeping: () => !!window.sleepActive?.(),                              // sleep.js: режим сна включён (Discord — «Засыпает»)
     notify: (o) => window.sysNotify?.(o) ?? Promise.resolve(false),       // notify.js: «Уведомления» в настройках
     // сколько компьютер без мыши и клавиатуры, мс (idle.rs; null — система не говорит) — статус «отошёл» у друзей
@@ -393,14 +410,17 @@ import { setVol } from "../player/volume.js";
     secretSaved: () => window.warnPlainSecrets?.(),         // main.js: предупредить, если ключ лёг в незащищённое хранилище
     // карточка общего модуля в настройках; «integrations» — вкладка «Интеграции» (first — первой, в левый столбец:
     // Whisper Archive; Discord и OBS — правый, Discord с colbreak — с него начинается правый столбец)
-    settingsCard: (card, { section, first, colbreak } = {}) => {
+    // left — в левый столбец: перед карточкой, с которой начинается правый (.colbreak); её ещё нет — в конец, а
+    // колонка правого столбца встанет уже после (core/api.js — «Приложения Whisper» в «Интеграциях»)
+    settingsCard: (card, { section, first, colbreak, left } = {}) => {
       const page = document.getElementById("settingsPage");
       if (!page) return false;
       card.classList.add("card");
       if (colbreak) card.classList.add("colbreak");
       card.dataset.tab = { integrations: "int", playback: "play", sound: "out", look: "look", interface: "ui", app: "app" }[section] || "int";
       const firstOf = page.querySelector(`:scope > .card[data-tab="${card.dataset.tab}"]`);
-      if (first && firstOf) firstOf.before(card); else page.append(card);
+      const brk = left && !colbreak ? page.querySelector(`:scope > .card.colbreak[data-tab="${card.dataset.tab}"]`) : null;
+      if (first && firstOf) firstOf.before(card); else if (brk) brk.before(card); else page.append(card);
       return true;
     },
     // страница общего модуля в боковой панели (core/friends.js): кнопка #<key>Btn и раздел #<key>Page.kitpage — в index.html,

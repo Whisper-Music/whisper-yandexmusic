@@ -64,8 +64,11 @@
     }
     const back = document.getElementById("back");
     if (back && !back.hidden) { back.click(); return true; }
-    // настройки открываются из профиля — «Назад» возвращает в профиль
-    if (document.querySelector(".main")?.dataset.page === "settingsBtn" && window.mobileProfile) { window.mobileProfile(); return true; }
+    // пульт и друзья открываются из профиля — «Назад» возвращает в профиль; настройки — только если их открыли
+    // оттуда (раздел или поиск настройки), а не кнопкой нижней панели
+    const pg = document.querySelector(".main")?.dataset.page;
+    const fromProf = ["remoteBtn", "friendsBtn"].includes(pg) || (pg === "settingsBtn" && window.mobileSetFromProfile?.());
+    if (fromProf && window.mobileProfile) { window.mobileProfile(); return true; }
     return "bg";
   };
 

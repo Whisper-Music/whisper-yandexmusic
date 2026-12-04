@@ -4,6 +4,19 @@
 // Тексты двуязычные прямо здесь, поэтому en.js их не переводит (i18n-off ниже), а окно ставит data-noi18n.
 // i18n-off — тексты на двух языках, i18n.js их не трогает
 const CHANGES = [
+  { v: "1.2.6", date: "2026-12-04",
+    ru: ["Пульт: управляй приложением на компьютере с телефона — что играет, кнопки плеера, громкость и стили",
+      "Громкость «по экспоненте»: ползунок звучит ровно по всей длине, тихие уровни теперь настраиваются (Звук → Вывод и качество)",
+      "Кэш: выбери, что важнее — Моя волна или любимые треки, — или настрой его подробно",
+      "Без интернета сразу играет «Моя волна по скачанным», а после смены сети (VPN, Wi-Fi ↔ мобильный) связь больше не пропадает",
+      "Телефон: новый плеер на весь экран, трек не замолкает после долгой паузы, звонка или другого приложения; друзья, пульт, статистика и студия — в профиле",
+      "Трансляция на телевизор стала надёжнее, короткие ссылки SoundCloud открываются, чужой текст в названиях и описаниях не может навредить"],
+    en: ["Remote: control the app on your computer from your phone — what's playing, player buttons, volume and styles",
+      "Exponential volume: the slider sounds even along its whole length, and quiet levels are adjustable now (Sound → Output and quality)",
+      "Cache: choose what matters more — My Wave or your favourite tracks — or fine-tune it",
+      "With no internet, “My Wave from downloads” starts right away, and the connection no longer drops after a network change (VPN, Wi-Fi ↔ mobile)",
+      "Phone: a new full-screen player, tracks no longer go silent after a long pause, a call or another app; friends, remote, stats and studio live in your profile",
+      "Casting to a TV is more reliable, short SoundCloud links open, and text from others in titles and descriptions can't do harm"] },
   { v: "1.2.5", date: "2026-11-22",
     ru: ["Командная строка — Ctrl+K: страницы, настройки, стили, команды и треки в одном поле",
       "Знакомство при первом запуске и «Что нового» после обновления",

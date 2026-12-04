@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-wa-remote-bye"
+description = "Enables the wa_remote_bye command without any pre-configured scope."
+commands.allow = ["wa_remote_bye"]
+
+[[permission]]
+identifier = "deny-wa-remote-bye"
+description = "Denies the wa_remote_bye command without any pre-configured scope."
+commands.deny = ["wa_remote_bye"]

@@ -20,10 +20,11 @@ jobs:
         os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { submodules: true }      # ядро Whisper (src/core) — подмодуль whisper-core
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (ветка; версия Rust — toolchain ниже)
+        with: { toolchain: stable }
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { workspaces: src-tauri }
       - name: Системные библиотеки (Linux)
         if: runner.os == 'Linux'
@@ -47,7 +48,7 @@ jobs:
           git diff --exit-code -- src-tauri/permissions
           new=$(git ls-files --others --exclude-standard -- src-tauri/permissions)
           if [ -n "$new" ]; then echo "::error::Не добавлены в git: $new"; exit 1; fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
       - name: Синтаксис JavaScript
         shell: bash
@@ -60,15 +61,16 @@ jobs:
   audit:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (ветка; версия Rust — toolchain ниже)
+        with: { toolchain: stable }
       # исключения — .cargo/audit.toml и src-tauri/deny.toml (одинаковый список с причинами и датой пересмотра)
       - name: cargo audit (RustSec)
         run: |
           cargo install cargo-audit --locked
           cargo audit --file src-tauri/Cargo.lock --deny warnings
         continue-on-error: false
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           manifest-path: src-tauri/Cargo.toml
           command: check advisories

@@ -57,7 +57,7 @@ html.mobile .settings .nav { padding: 9px 14px; font-size: 14px; }
 html.mobile .settings .chip { padding: 7px 12px; font-size: 13.5px; }
 html.mobile .settings .switch { font-size: 14.5px; min-height: 40px; }
 html.mobile .settings .stylecard { min-width: 0; }
-html.mobile :is(#settingsBtn, #layoutCard, #stuCard, #outCard, #dpCard, #trayCard, #ntCard, #webCard, #hkCard, #linkCard, #updCard, #fontCard, #dlCard),
+html.mobile :is(#settingsBtn, #layoutCard, #stuCard, #outCard, #trayCard, #ntCard, #webCard, #hkCard, #linkCard, #updCard, #fontCard, #dlCard),
 html.mobile .settings > [data-tab="app"], html.mobile #setTabs .chip[data-tab="app"],
 html.mobile #cacheCard .dlpath, html.mobile #cacheOpen, html.mobile #bgDirBtn,
 html.mobile .card.m-hide { display: none !important; } /* Discord, OBS — помечает mobile.js */

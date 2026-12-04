@@ -1,6 +1,13 @@
 
 use tauri_plugin_http::reqwest::{self, redirect, Client, Method, Url};
-use std::{collections::HashMap, sync::OnceLock, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex, OnceLock,
+    },
+    time::Duration,
+};
 
 pub const KEYRING_SERVICE: &str = "WhisperEdition";
 pub const KEYRING_ACCOUNT: &str = "ym_token";
@@ -77,19 +84,66 @@ fn build_client(total_secs: u64, same_host: bool) -> Client {
         .expect("не удалось создать HTTP-клиент")
 }
 
-fn auth_client() -> &'static Client {
-    static C: OnceLock<Client> = OnceLock::new();
-    C.get_or_init(|| build_client(30, true))
+// ---------------------------------------------------------------------------
+// Смена сети. Соединения держатся в пуле по 5 минут (выше), и после смены сети — выключили VPN, Wi-Fi → мобильный —
+// они мертвы, но об этом не знают: запрос по такому висит до таймаута. Пара треков доигрывала из кэша, а дальше —
+// «нет связи», хотя интернет есть. Поэтому клиенты пересоздаются: по сигналу о смене сети (net_reset — телефон,
+// MainActivity → mobile.js; событие online в окне) и сами, после ошибки соединения или таймаута (net_err).
+// Клиент — дешёвая ссылка на общий пул: у начатых запросов остаётся старый пул, новые идут через новый.
+// ---------------------------------------------------------------------------
+static NET_GEN: AtomicU64 = AtomicU64::new(0);
+
+pub fn reset_clients() {
+    NET_GEN.fetch_add(1, Ordering::Relaxed);
 }
 
-fn api_client() -> &'static Client {
-    static C: OnceLock<Client> = OnceLock::new();
-    C.get_or_init(|| build_client(30, false))
+/// Ошибка запроса текстом; соединение не установилось или ответа не дождались — пул под подозрением, следующий
+/// запрос откроет соединение заново.
+fn net_err(e: reqwest::Error) -> String {
+    if e.is_connect() || e.is_timeout() {
+        reset_clients();
+    }
+    e.to_string()
 }
 
-fn media_client() -> &'static Client {
-    static C: OnceLock<Client> = OnceLock::new();
-    C.get_or_init(|| build_client(180, false))
+struct Fresh(Mutex<Option<(u64, Client)>>);
+impl Fresh {
+    const fn new() -> Self {
+        Fresh(Mutex::new(None))
+    }
+    fn get(&self, make: impl FnOnce() -> Client) -> Client {
+        let g = NET_GEN.load(Ordering::Relaxed);
+        let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((sg, c)) = s.as_ref() {
+            if *sg == g {
+                return c.clone();
+            }
+        }
+        let c = make();
+        *s = Some((g, c.clone()));
+        c
+    }
+}
+
+fn auth_client() -> Client {
+    static C: Fresh = Fresh::new();
+    C.get(|| build_client(30, true))
+}
+
+fn api_client() -> Client {
+    static C: Fresh = Fresh::new();
+    C.get(|| build_client(30, false))
+}
+
+fn media_client() -> Client {
+    static C: Fresh = Fresh::new();
+    C.get(|| build_client(180, false))
+}
+
+/// Сеть сменилась (телефон: MainActivity.watchNetwork → mobile.js; компьютер: событие online) — новые соединения.
+#[tauri::command]
+pub fn net_reset() {
+    reset_clients();
 }
 
 // ---------------------------------------------------------------------------
@@ -408,7 +462,7 @@ async fn send_with(
     if let Some((ctype, b)) = body {
         req = req.header("Content-Type", ctype).body(b);
     }
-    let resp = req.send().await.map_err(|e| e.to_string())?;
+    let resp = req.send().await.map_err(net_err)?;
     let status = resp.status().as_u16();
     let bytes = read_limited(resp, MAX_API_BODY).await?;
     let body = String::from_utf8_lossy(&bytes).into_owned();
@@ -477,7 +531,7 @@ async fn plain_get(url: Url, max: usize) -> Result<Vec<u8>, String> {
     } else {
         ym_headers(api_client().get(url))
     };
-    let resp = req.send().await.map_err(|e| e.to_string())?;
+    let resp = req.send().await.map_err(net_err)?;
     let status = resp.status().as_u16();
     if !(200..300).contains(&status) {
         return Err(format!("HTTP {status}"));
@@ -618,7 +672,7 @@ async fn read_limited(mut resp: reqwest::Response, max: usize) -> Result<Vec<u8>
         }
     }
     let mut buf: Vec<u8> = Vec::new();
-    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+    while let Some(chunk) = resp.chunk().await.map_err(net_err)? {
         if buf.len() + chunk.len() > max {
             return Err("Ответ слишком большой".into());
         }
@@ -647,7 +701,7 @@ async fn fetch_checked(url: &str) -> Result<Vec<u8>, String> {
         .get(url)
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(net_err)?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status().as_u16()));
     }
@@ -675,7 +729,7 @@ pub async fn open_media(url: &str) -> Result<reqwest::Response, String> {
     if !media_url_ok(url) {
         return Err("Адрес не входит в список разрешённых".into());
     }
-    let resp = media_client().get(checked_url(url)?).send().await.map_err(|e| e.to_string())?;
+    let resp = media_client().get(checked_url(url)?).send().await.map_err(net_err)?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status().as_u16()));
     }
@@ -705,7 +759,7 @@ pub async fn fetch_range(url: String, start: u64, len: u64) -> Result<tauri::ipc
         .header("Range", format!("bytes={}-{}", start, start + len - 1))
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(net_err)?;
     let code = resp.status().as_u16();
     if code == 416 {
         return Ok(tauri::ipc::Response::new(start.to_be_bytes().to_vec()));   // за концом файла: пусто, размер = start

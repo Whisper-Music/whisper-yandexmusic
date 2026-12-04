@@ -155,6 +155,23 @@ document.addEventListener("error", (e) => {
   if ((im.getAttribute("src") || "") === COVER_W) return;          // сама заглушка не загрузилась — не зацикливаемся
   im.src = COVER_W;
 }, true);
+// Сменить обложку в плеере. Браузер, пока новая картинка грузится, показывает старую — без сети (или при медленной)
+// это несколько секунд обложки прошлого трека под названием нового. Поэтому новая ставится, когда загрузится,
+// а если за 300 мс не успела — пока стоит заглушка. Уже загруженная (кэш) — сразу, без мигания.
+const coverWant = new WeakMap();
+function setCover(img, src) {
+  src = src || COVER_W;
+  coverWant.set(img, src);
+  if (img.getAttribute("src") === src) return;
+  if (src === COVER_W || /^(data|blob):/.test(src)) { img.src = src; return; }
+  const pre = new Image();
+  pre.src = src;
+  if (pre.complete && pre.naturalWidth) { img.src = src; return; }
+  const mine = () => coverWant.get(img) === src;
+  const t = setTimeout(() => { if (mine()) img.src = COVER_W; }, 300);
+  pre.onload = () => { clearTimeout(t); if (mine()) img.src = src; };
+  pre.onerror = () => { clearTimeout(t); if (mine()) img.src = COVER_W; };
+}
 
 // Офлайн-режим: нет интернета или сервера Яндекс Музыки не отвечают (5xx) — показываем скачанное.
 // Ответ 4xx — это не «нет связи», а обычная ошибка запроса. Сетевые ошибки приходят из reqwest (net.rs) текстом.
@@ -204,7 +221,7 @@ function onAccent(a, b) {
   return { color: useDark ? DARK : "#ffffff", shadow };
 }
 
-export { invoke, $, wReport, OAUTH_URL, MOZ_RANGE, mozRange, DynCss, ICON, svgp, fmtTime, hostTrusted, safeUrl, lsJSON, mkImg, COVER_W,
+export { invoke, $, wReport, OAUTH_URL, MOZ_RANGE, mozRange, DynCss, ICON, svgp, fmtTime, hostTrusted, safeUrl, lsJSON, mkImg, COVER_W, setCover,
   isNetErr, ym, fill, setText, fillAll, hexRgb, relLum, btnHi, onAccent };
 // обычные скрипты (layout.js, ядро Whisper, boot.js…) и обращения window.X — берут это из window
 Object.assign(window, { invoke, fmtTime });

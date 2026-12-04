@@ -205,41 +205,45 @@ import { showAlbum, showArtist } from "../pages/artist.js";
   window.__TAURI__?.event?.listen("open-link", () => takeLink());
   setTimeout(takeLink, 1500);
 
-  // ссылка, вставленная в поиск (или набранная и Enter), — открыть, а не искать
-  const search = document.getElementById("search");
-  if (search) {
+  // ссылка, вставленная в поиск (или набранная и Enter), — открыть, а не искать. Так же и в поиске по лайкам (#lkFindIn):
+  // ссылка Яндекса / whisper:// — открыть, YouTube / SoundCloud / видео ВК — окно «Добавить трек» (yt-dlp)
+  function linkField(field, stop) {
+    if (!field) return;
+    // stop — поле забыло набранное (поиск «на лету» не сработает по ссылке): у поиска — таймер main.js
+    const clear = () => { stop?.(); field.value = ""; field.blur(); };
     // ссылка на YouTube / SoundCloud / видео ВК — не искать, а предложить добавить трек (linkadd.js: окно «Добавить
     // трек» со ссылкой в поле — остаётся нажать «Скачать»)
     const offerLink = (text) => {
       if (!window.linkLooks?.(text) || !window.linkAdd) return false;
-      if (typeof searchTimer !== "undefined") clearTimeout(searchTimer);
-      search.value = ""; search.blur();
+      clear();
       window.linkAdd(text);
       return true;
     };
-    search.addEventListener("paste", (e) => {
+    field.addEventListener("paste", (e) => {
       const text = e.clipboardData?.getData("text") || "";
       const L = parseLink(text);
       if (!L) { if (offerLink(text)) e.preventDefault(); return; }
       e.preventDefault();
-      search.value = "";
-      search.blur();
+      clear();
       openTarget(L);
     });
-    // в фазе захвата на document — раньше обработчика поиска в main.js
+    // в фазе захвата на document — раньше обработчиков самого поля (поиск main.js, Enter в «Лайках» — играть первый)
     document.addEventListener("keydown", (e) => {
-      if (e.target !== search || e.key !== "Enter") return;
-      const L = parseLink(search.value);
+      if (e.target !== field || e.key !== "Enter") return;
+      const L = parseLink(field.value);
       if (!L) {
-        if (window.linkLooks?.(search.value)) { e.preventDefault(); e.stopImmediatePropagation(); offerLink(search.value); }
+        if (window.linkLooks?.(field.value)) { e.preventDefault(); e.stopImmediatePropagation(); offerLink(field.value); }
         return;
       }
       e.preventDefault(); e.stopImmediatePropagation();
-      if (typeof searchTimer !== "undefined") clearTimeout(searchTimer);     // main.js: поиск «на лету» по набранному
-      search.value = ""; search.blur();
+      clear();
       openTarget(L);
     }, true);
   }
+  linkField(document.getElementById("search"), () => { if (typeof searchTimer !== "undefined") clearTimeout(searchTimer); });
+  // поиск по лайкам: поле очищается событием input — список лайков возвращается целиком
+  const lk = document.getElementById("lkFindIn");
+  linkField(lk, () => setTimeout(() => lk.dispatchEvent(new Event("input")), 0));
   // Ctrl+V в окне (не в поле ввода и не в открытом окне-диалоге) со ссылкой в буфере
   document.addEventListener("paste", (e) => {
     const el = e.target;

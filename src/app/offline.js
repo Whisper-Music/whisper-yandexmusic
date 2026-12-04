@@ -34,13 +34,16 @@ function setOffline(on) {
   if (typeof paintDlAll === "function") paintDlAll();
 }
 // Есть ли связь хоть с чем-то: Яндекс ответил (любым статусом, кроме 5xx) или архив ответил на /auth/me.
+// Каждая проверка — не дольше 4 с: без сети запрос висит до таймаута Rust (10 с на соединение), и офлайн включался
+// через полминуты после обрыва — всё это время плеер молча стоял.
+const within = (p, ms = 4000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout: проверка связи")), ms))]);
 async function reachable() {
   if (!navigator.onLine) return false;
   if (!uid) return true;
-  try { await ym("account_status"); return true; } catch (e) { if (!isNetErr(e)) return true; }
+  try { await within(ym("account_status")); return true; } catch (e) { if (!isNetErr(e)) return true; }
   try {
     if (await invoke("wa_token_exists")) {
-      const r = await invoke("wa_me");
+      const r = await within(invoke("wa_me"));
       if (r && r.status > 0 && r.status < 500) return true;
     }
   } catch {}
@@ -77,10 +80,22 @@ function backOnline() {
     play(current, p);
   }
 }
+// Сеть сменилась (выключили VPN, Wi-Fi ↔ мобильный): старые соединения Rust мертвы — пусть открывает новые
+// (net.rs → net_reset). Телефон сообщает о любой смене сети сам (MainActivity.watchNetwork → whisperNetChanged),
+// в том числе когда интернет был и остался, но пошёл другим путём — событий online/offline тогда нет.
+let netT = 0;
+function netChanged() {
+  clearTimeout(netT);
+  netT = setTimeout(() => {
+    invoke("net_reset").catch(() => {});
+    if (offline) setTimeout(probeOnline, 1500);
+  }, 300);              // за одно переключение Android шлёт несколько событий подряд
+}
+window.whisperNetChanged = netChanged;
 // система сообщила об обрыве — сразу в офлайн, не дожидаясь, пока сломается загрузка следующего трека
-window.addEventListener("offline", () => setOffline(true));
+window.addEventListener("offline", () => { setOffline(true); netChanged(); });
 // связь появилась — проверяем через пару секунд (сразу после подключения DNS и маршруты ещё не готовы)
-window.addEventListener("online", () => setTimeout(probeOnline, 2000));
+window.addEventListener("online", () => { netChanged(); setTimeout(probeOnline, 2000); });
 document.getElementById("offlineNotice")?.addEventListener("click", probeOnline);
 
 export { PROBE_MS, setOffline, reachable, suspectOffline, probeOnline, backOnline };

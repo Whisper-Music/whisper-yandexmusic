@@ -2,13 +2,14 @@
 // дослушал), станции — жанры, настроения, закреплённые, волна по артисту. Конец очереди (onQueueEnd) — тоже здесь.
 // ES-модуль, подключён ПЕРЕД app/main.js. При загрузке только объявляет своё и вешает обработчики (свой $);
 // wave, queue, ym, play… из main.js — по имени внутри функций. Наружу — через window в конце (main.js, sleep.js, cli.js).
-import { wReport, ym } from "../app/base.js";
+import { isNetErr, wReport, ym } from "../app/base.js";
+import { suspectOffline } from "../app/offline.js";
 import { albumOf, fillArtists } from "../app/list.js";
 import { showToast } from "../app/menu.js";
 import { navigate, renderTabs, resetView, setActive, setHead, setTransit, syncIcons } from "../app/nav.js";
 import { showAlbum } from "./artist.js";
 import { artistBanned } from "./artistprefs.js";
-import { applyViz, offlineFallback, play, showTrack, togglePlay } from "../player/core.js";
+import { applyViz, offlineFallback, offWaveOn, play, showTrack, togglePlay } from "../player/core.js";
 import { closeFull } from "../player/full.js";
 const $ = (s) => document.querySelector(s);
 
@@ -40,7 +41,7 @@ function inRoomNow() { return !!window.roomInfo?.(); }
 function roomGuest() { const r = window.roomInfo?.(); return !!r && !r.host; }
 function waveHead() {
   $("#title").textContent = roomGuest() ? "Слушать вместе" : "Моя волна";
-  if ((wave.on || inRoomNow()) && queue[current]) showNow(queue[current]);
+  if ((wave.on || inRoomNow() || offWaveOn()) && queue[current]) showNow(queue[current]);
   else if (roomGuest()) setHint("Ожидается трек от ведущего…");
   else if (offline) setHint("Офлайн-режим — нажми, чтобы слушать скачанное");
   else setHint("Нажми, чтобы включить " + (wave.album ? `Мою волну по «${wave.album.title}»` : wave.name ? `волну «${wave.name}»` : "Мою волну"));
@@ -148,10 +149,12 @@ async function waveStart(autoplay = true) {
 $("#waveBtn").onclick = async () => {
   if (roomGuest()) { window.roomCli?.waveBtn?.(); return; }     // гость: пауза/играть трек комнаты или «вернуться к ведущему»
   if (wave.on) { togglePlay(); return; }
-  if (offline) {
+  // играет «Моя волна по скачанным», а сети по-прежнему нет — кнопка просто пауза/пуск
+  if (offWaveOn() && queue[current] && (offline || !navigator.onLine)) { togglePlay(); return; }
+  if (offline || !navigator.onLine) {
     // волна без сети не загрузится: играет / ставится на паузу скачанное
     if (queue === offQueue && queue[current]) { togglePlay(); return; }
-    if (!(await offlineFallback(queue.length, playSeq))) setHint("Офлайн-режим — скачанных треков пока нет");
+    if (!(await offlineFallback(queue.length, playSeq, true))) setHint("Офлайн-режим — скачанных треков пока нет");
     return;
   }
   try {
@@ -163,7 +166,17 @@ $("#waveBtn").onclick = async () => {
       wave.on = false;
     }
     await waveStart();
-  } catch (e) { wave.on = false; setHint("Не удалось запустить: " + e.message); }
+  } catch (e) {
+    wave.on = false;
+    // волна не загрузилась из-за сети — сразу «Моя волна по скачанным», без ожидания повторов; связь проверяется
+    // заодно (офлайн-режим включится, если её нет совсем)
+    if (isNetErr(e)) {
+      suspectOffline();
+      if (offWaveOn() && queue[current]) { togglePlay(); return; }
+      if (await offlineFallback(queue.length, playSeq, true)) return;
+    }
+    setHint("Не удалось запустить: " + e.message);
+  }
 };
 
 const GROUPS = [["genre", "Жанры"], ["subgenre", "Поджанры"], ["mood", "Настроение"], ["character", "Характер"], ["language", "Язык"]];
@@ -219,7 +232,15 @@ function renderStations() {
     if (stations.groups[type]) chips.append(mk(label, stations.tab === type, () => { stations.tab = type; renderStations(); }));
   }
   const grid = $("#stGrid"); grid.innerHTML = "";
-  if (wave.seed !== DEFAULT_SEED) {
+  // играет «Моя волна по скачанным» (волна не загрузилась без сети) — она первой в списке, отмечена
+  if (offWaveOn()) {
+    const d = document.createElement("button");
+    d.className = "pill active offwave"; d.textContent = "По скачанным";
+    d.title = "Все скачанные треки вперемешку — играет, пока нет связи";
+    d.onclick = () => setStations(false);
+    grid.append(d);
+  }
+  if (wave.seed !== DEFAULT_SEED || offWaveOn()) {
     const r = document.createElement("button");
     r.className = "pill reset"; r.textContent = "Обычная Моя волна"; r.onclick = () => pickStation(DEFAULT_SEED, "");
     grid.append(r);
@@ -273,7 +294,8 @@ function updateStBtn() {
     return;
   }
   const open = !$("#stations").hidden;
-  const label = wave.album ? `Моя волна по «${wave.album.title || "альбому"}»` : wave.name ? `${wave.name} · сменить` : "Жанры и настроения";
+  const label = offWaveOn() ? "По скачанным · сменить"
+    : wave.album ? `Моя волна по «${wave.album.title || "альбому"}»` : wave.name ? `${wave.name} · сменить` : "Жанры и настроения";
   const lbl = document.createElement("span"); lbl.className = "lbl"; lbl.textContent = open ? "Закрыть список" : label;
   $("#stBtn").replaceChildren(lbl);
   $("#stBtn").title = open ? "" : label;
@@ -297,7 +319,16 @@ async function pickStation(seed, name) {
   Object.assign(wave, { seed, name, album: null, session: null, queue: [], pos: -1, on: false });
   try { localStorage.setItem("ym_wave_seed", JSON.stringify({ seed, name })); } catch {}
   setStations(false);
-  try { await waveStart(); } catch (e) { wave.on = false; setHint("Не удалось запустить: " + e.message); }
+  try { await waveStart(); }
+  catch (e) {
+    wave.on = false;
+    if (isNetErr(e)) {
+      suspectOffline();
+      if (offWaveOn() && queue[current]) { showToast("Нет связи — пока играет волна по скачанным", 3500); return; }
+      if (await offlineFallback(queue.length, playSeq, true)) return;
+    }
+    setHint("Не удалось запустить: " + e.message);
+  }
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { setStations(false); closeFull(); } });
 document.addEventListener("click", (e) => {
@@ -315,6 +346,11 @@ $("#stReset").onclick = () => pickStation(DEFAULT_SEED, "");
 // (лайки, плейлист, трек комнаты) → обычная Моя волна. Гость в комнате ничего не включает: следующий трек пришлёт ведущий.
 async function onQueueEnd() {
   if (wave.on || roomGuest()) { setTransit(false); return; }
+  // «Моя волна по скачанным» доиграла: связь вернулась — обычная волна, нет — скачанные заново по кругу
+  if (offWaveOn()) {
+    if (!offline && navigator.onLine) { try { playAlbum = null; await waveStart(); updateStBtn(); return; } catch {} }
+    if (queue.length) { play(0); return; }
+  }
   const byTrack = playCtx === "search" && playAlbum?.track && playAlbum.id;
   if (!byTrack && (playCtx !== "album" || !playAlbum?.id)) {
     playAlbum = null;

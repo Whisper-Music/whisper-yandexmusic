@@ -15,6 +15,7 @@
 // Громкость: main.js → outVol() умножает на window.xfK(a). Во «Слушать вместе» у гостя выключено — он идёт за ведущим.
 import { invoke } from "../app/base.js";
 import { outVol } from "./core.js";
+import { volGain } from "./volcurve.js";
 import { isShared, isStudio } from "./like.js";
 import { effRepeat, modesActive } from "./modes.js";
 (() => {
@@ -239,7 +240,7 @@ import { effRepeat, modesActive } from "./modes.js";
       djK = 1;
       return true;
     }
-    tail = { el, blob: curBlob || null, len: a.len, t0: performance.now(), base: el.volume, vol0: volume || 1 };
+    tail = { el, blob: curBlob || null, len: a.len, t0: performance.now(), base: el.volume, vol0: volGain() || 1 };
     curBlob = null;
     djIn = { id: inId, len: a.len };
     djK = 0;
@@ -259,7 +260,7 @@ import { effRepeat, modesActive } from "./modes.js";
     // поставили на паузу или трек кончился раньше — хвост не нужен
     if (p >= 1 || t.el.ended || (audio && audio.paused && !transit)) return stopTail();
     if (t.native) return;
-    try { t.el.volume = Math.max(0, Math.min(1, t.base * Math.cos((p * Math.PI) / 2) * (volume / t.vol0))); } catch {}
+    try { t.el.volume = Math.max(0, Math.min(1, t.base * Math.cos((p * Math.PI) / 2) * (volGain() / t.vol0))); } catch {}
   }, 50);
 
   // ---------- настройки ----------

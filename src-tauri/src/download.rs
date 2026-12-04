@@ -953,16 +953,25 @@ pub fn serve_local(app: &AppHandle, req: &Request<Vec<u8>>) -> Response<Vec<u8>>
             .unwrap_or_default();
     }
     let end = want_end.unwrap_or(u64::MAX).min(start + LOCAL_CHUNK - 1).min(total - 1);
-    let body = match read_part(&mut file, start, end - start + 1) {
-        Ok(b) if !b.is_empty() => b,
+    // Android: WebView сам отматывает ответ до начала Range (пропускает `start` байт потока, который мы вернули).
+    // Отдай мы кусок уже с середины — он пропускал бы ещё столько же, проскакивал конец и обрывал запрос
+    // (net::ERR_FAILED). Это и было «трек на паузе полежал — и больше не играет, пока не переключишь»: WebView
+    // отпускает загруженный файл приостановленного плеера и при пуске просит его с середины. Поэтому тело — с
+    // начала файла до `end`, а заголовки — как для запрошенного куска.
+    #[cfg(mobile)]
+    let from = 0;
+    #[cfg(desktop)]
+    let from = start;
+    let body = match read_part(&mut file, from, end - from + 1) {
+        Ok(b) if b.len() as u64 > start - from => b,
         Ok(_) => return local_err(StatusCode::INTERNAL_SERVER_ERROR, "файл не читается", &origin),
         Err(e) => return local_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string(), &origin),
     };
-    let end = start + body.len() as u64 - 1;
+    let end = from + body.len() as u64 - 1;
     local_resp(StatusCode::PARTIAL_CONTENT, &origin)
         .header(header::CONTENT_TYPE, audio_ctype(&path))
         .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))
-        .header(header::CONTENT_LENGTH, body.len())
+        .header(header::CONTENT_LENGTH, end - start + 1)
         .header(header::ACCEPT_RANGES, "bytes")
         .body(body)
         .unwrap_or_default()

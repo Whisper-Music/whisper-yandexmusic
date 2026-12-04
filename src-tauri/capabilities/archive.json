@@ -59,6 +59,13 @@
     "allow-wa-room-theme-share",
     "allow-wa-room-theme-get",
     "allow-wa-room-theme-remove",
+    "allow-wa-remote-devices",
+    "allow-wa-remote-publish",
+    "allow-wa-remote-bye",
+    "allow-wa-remote-commands",
+    "allow-wa-remote-send",
+    "allow-wa-remote-theme-up",
+    "allow-wa-remote-theme-get",
     "allow-room-link-take",
     "allow-open-link-take"
   ]

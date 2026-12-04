@@ -73,6 +73,11 @@ npm run tauri build    # как в CI: с .sig для latest.json — нужен
   ключ — секрет `VT_API_KEY`, ссылки на отчёты дописываются в описание выпуска между `<!-- vt:start -->` и `<!-- vt:end -->`
   вместе с предупреждением о ложных срабатываниях на неподписанный установщик; без ключа шаг пропускается),
   `security.yml` (аудит зависимостей; `src-tauri/deny.toml`, `.cargo/audit.toml`).
+  Цепочка поставок: все `uses:` — по SHA коммита (в комментарии — версия; обновляет Dependabot, `.github/dependabot.yml`:
+  cargo, npm, Actions — раз в неделю, мелкие обновления пачкой). В выпуске: подтверждение происхождения
+  (`actions/attest-build-provenance` — установщики, APK, SBOM; проверка `gh attestation verify <файл> --repo …`) и SBOM
+  `…_sbom.cdx.json` (job `sbom`, `cargo cyclonedx`). Новый `uses:` — сразу по SHA. Папку `.github` удалённые
+  инструменты не пишут — файлы CI кладутся руками.
 
 ## Структура
 
@@ -85,6 +90,8 @@ src/                      фронтенд (без сборки, файлы от
                                       (renderList, строки, альбомы/артисты), login (вход, «Профиль», выход), window (кнопки окна),
                                       boot.js, lsguard.js, perf.js, imgguard.js, yandex.js
                             player/   звук и очередь: core (play, showTrack, звуковой граф, кнопки плеера), volume (громкость, ползунки),
+                                      volcurve (шкала громкости: window.volume — ПОЛОЖЕНИЕ ползунка, в звук — volGain(): шкала в дБ
+                                      (40 дБ на весь ползунок, 1 % слышно) или линейно, ym_volcurve + ym_volcurve_v; смена режима пересчитывает положения — событие whisper:volcurve),
                                       modes (перемешивание, повтор, следующий/предыдущий), like (лайк и «не нравится» трека), full (плеер
                                       на весь экран, текст песни), viz (отрисовка визуализатора), sleep, eq, output, engine, sound,
                                       devprofile, transitions, prefetch, cache, plays
@@ -130,6 +137,13 @@ src/                      фронтенд (без сборки, файлы от
                           (id.yandex.ru в браузере) / «Выйти из Яндекса» (logoutYandex). Rust — whisper/profile.rs (wa_my_*),
                           сервер — /api/app/me (AppProfileController: по API-ключу только лицо; устройства и синхронизация —
                           только на сайте, кнопка «Устройства — на сайте ↗»)
+  core/remote.js/.css     ОБЩИЙ «Пульт»: своё устройство управляется с другого (телефон ↔ компьютер, Яндекс ↔ ВК) через
+                          сервер архива /api/remote (docs/REMOTE.md архива, раздел «Пульт» на /developers). Плеер — снимок
+                          «что играет» (wa_remote_publish, ≤1/с и раз в 30 с) + long-poll команд (wa_remote_commands); пульт —
+                          страница kit.page("remote") (скрытый #remoteBtn, #remotePage; на телефоне — плитка в профиле, на
+                          компьютере — «Открыть пульт» в карточке «Пульт», Интеграции). Стили — kit.styles/setStyle, стиль
+                          файлом — kit.themeExport/themeImport + wa_remote_theme_up/get. Rust — whisper/remote.rs.
+                          localStorage whisper_remote { id, name, on, ctl } — в резервную копию не попадает
   core/wmt.js             ОБЩИЙ формат .wmt: разбор/сборка (без зависимостей; браузер и Node 18+)
   core/theme-css.js       ОБЩИЙ движок CSS тем: привязка к стилю, фильтр безопасности (cssSafe), роли, tokens, OBS
   core/rust/whisper/      ОБЩИЙ Whisper Archive на Rust (подключён из src-tauri/src/lib.rs через #[path]): mod (ключ,
@@ -139,7 +153,8 @@ src/                      фронтенд (без сборки, файлы от
                           операции с очередью (upcoming/remove/move/«играть следующим» — у main.js свой порядок
                           перемешивания), набор интерфейса для общих модулей (Whisper.ui.provide: toast, confirm, меню трека…)
   index.html              вся разметка: окно, страницы, настройки, плеер
-  boot.js                 первым, БЕЗ defer: стиль прошлого запуска и «шторка» до первой отрисовки
+  tt.js                   самым первым, БЕЗ defer: Trusted Types (см. «CSP»)
+  boot.js                 сразу после tt.js, БЕЗ defer: стиль прошлого запуска и «шторка» до первой отрисовки
   i18n.js + i18n/en.js    язык интерфейса (Интерфейс → карточка «Язык / Language» #langCard под маскотом, localStorage ym_lang), БЕЗ defer,
                           после lsguard.js; также в mini.html и notifywin.html. Код пишется по-русски, при английском
                           i18n.js подменяет текст на экране по словарю (см. «Язык интерфейса» ниже)
@@ -227,14 +242,20 @@ src/                      фронтенд (без сборки, файлы от
   cache.js                кэш приложения (Rust — cache.rs, папка app_cache_dir/tracks): популярные (дослушаны 3 раза)
                           и проигранные треки текущего плейлиста; играет тем же ymlocal:// (download::open_local
                           смотрит в кэш, если трек не скачан), window.appCache.has(id); карточка «Кэш» во «Воспроизведении»
-                          Популярность трека затухает вдвое за 400 прослушиваний ДРУГИХ треков (не по часам); популярные
+                          Популярность («часто слушаемые» в интерфейсе) затухает вдвое за N прослушиваний ДРУГИХ треков (не по часам; N, порог
+                          «популярного» и доля — настройки в cache.rs Index: pop_share/pop_plays/half_plays, по умолчанию 70/3/400,
+                          окно «Настроить подробно…»; в карточке — приоритет «Популярные треки» 40%/волна 50 | «Любимые треки» 70%/20); популярные
                           держат ≤70% лимита, свободное занимают, но трек плейлиста/волны вытесняет их до этой доли
   linkadd.js              «Добавить трек»: по ссылке (YouTube, SoundCloud, видео/клипы ВК) или с компьютера (audio_pick).
                           Одно окно window.addTrack: поле для ссылки + зона «Перетащи файл сюда или выбери» (щелчок —
                           audio_pick; брошенный файл идёт обычным bg-drop → dropin.js, окно закрывается). Открывают: меню
                           пустого места «Лайков» (tmenu.js addTrackItem), кнопка в #linkCard («Приложение»), а ссылка с этих
-                          сайтов, вставленная в поиск (или Enter) или Ctrl+V в окне, — window.linkAdd(url): то же окно со ссылкой в поле.
-                          Rust — linkdl.rs: check_url (хосты + только один трек, адрес пересобирается), yt-dlp с GitHub
+                          сайтов, вставленная в поиск или в поиск по лайкам #lkFindIn (или Enter), или Ctrl+V в окне, —
+                          window.linkAdd(url): то же окно со ссылкой в поле (share.js → linkField: ссылка Яндекса / whisper://
+                          в тех же полях — открывается, а не ищется).
+                          Rust — linkdl.rs: check_url (хосты + только один трек, адрес пересобирается; короткую on.soundcloud.com
+                          раскрывает link_check → expand_short: один запрос без перехода, Location только на soundcloud.com —
+                          yt-dlp её сам не разберёт: это делает generic, а разрешены лишь --use-extractors сайта), yt-dlp с GitHub
                           (SHA2-256SUMS, app_local_data_dir/tools, сам обновляется раз в 7 дней), запуск с --ignore-config
                           --no-plugin-dirs --no-exec --downloader native --use-extractors <сайт>, только m4a/mp3 без видео,
                           ≤100 МБ, ≤1 ч; check_audio (ftyp/ID3, нет hdlr «vide», symphonia декодирует) → bg::remember_one →
@@ -356,7 +377,16 @@ docs/
 
 ### CSP (`tauri.conf.json`)
 `default-src 'none'; script-src 'self'; style-src 'self' blob:; img-src 'self' data: blob: https://*.yandex.net https://*.yandex.ru …;
-connect-src 'self' ipc: http://ipc.localhost; font-src 'self' data: blob:`.
+connect-src 'self' ipc: http://ipc.localhost; font-src 'self' data: blob:; require-trusted-types-for 'script';
+trusted-types default whisper-raw` (то же правило — в CSP браузерной версии, webmode.rs).
+
+- **Trusted Types** (`app/tt.js` — ПЕРВЫЙ скрипт каждой страницы: index, mini, notifywin, bridge, webstart): любая строка в
+  `innerHTML` / `insertAdjacentHTML` / `outerHTML` проходит политику `default`. Своя разметка (значки, заготовки) — как
+  есть; из строки со `<script>`, `on…=`, `javascript:`/`data:` (кроме картинок), `<iframe>`/`<object>`/… опасное
+  вырезается, в журнал ошибок — «Trusted Types: из разметки вырезано». Скрипт строкой (`setTimeout("…")`) — никогда,
+  адрес скрипта (`new Worker`, `importScripts`) — только свой (в воркере своя политика — `look/wmtworker.js`).
+  Новых политик не заводи (CSP разрешает только эти две); чужой текст — по-прежнему лучше `textContent`. WebKitGTK
+  правило не знает. Проверка — smoke «Trusted Types» (perf.js).
 
 - **Нельзя** `<style>`, атрибут `style="…"` в разметке, `setAttribute("style", …)`, инлайн-обработчики `onclick="…"`,
   `eval`, внешние скрипты.
@@ -369,7 +399,7 @@ connect-src 'self' ipc: http://ipc.localhost; font-src 'self' data: blob:`.
 
 ### Скрипты, модули и общее состояние
 - Почти все `.js` приложения — **ES-модули** (`<script type="module">` в `<head>`), сборщика нет: браузер грузит файлы как есть.
-  **Обычными скриптами остались** (их порядок важен, `import` им недоступен): ранние без defer — `app/boot.js`, `mobile/mobile.js`,
+  **Обычными скриптами остались** (их порядок важен, `import` им недоступен): ранние без defer — `app/tt.js` (первым), `app/boot.js`, `mobile/mobile.js`,
   `app/lsguard.js`, `settings/errlog.js`, `app/perf.js`, `i18n/en.js`, `i18n/i18n.js`, `look/layout.js`; с defer — всё ядро `core/*.js`
   и `web/webstate.js` (он же в bridge.html/webstart.html); отдельные окна — `windows/mini.js`, `notifywin.js`.
 - **Общей глобальной области больше нет.** Раньше все `.js` были классическими скриптами и видели верхние `let/const/function`
@@ -467,9 +497,12 @@ connect-src 'self' ipc: http://ipc.localhost; font-src 'self' data: blob:`.
   сдвигаются только transform-ом, порядок в разметке меняется один раз при отпускании), стартовая страница
   (window.sidePanel) и последние стили кружками (recentRow; ym_recent_styles, переключает щелчок по .stylecard), скрытые пункты — main.js → menuItem спрашивает window.tmenuHidden(подпись), пока строится главное меню;
   новый пункт меню, который можно прятать, — добавь в ITEMS tmenu.js).
-  Воспроизведение — Режим сна, Переходы между треками (#xfCard) | Скачивание треков, Кэш. Звук — Устройство вывода, Профили | Вывод и качество (#modeCard: режим + качество потока),
-  Нормализация, Сведения о формате. Приложение — Трей, Уведомления | Горячие клавиши, Обновления. Данные — Статистика (запись и очистка),
-  Резервная копия | Сброс.
+  Воспроизведение — Режим сна, Переходы между треками (#xfCard) | Кэш (#cacheCard: волна, плейлист, популярные). Звук — Вывод и качество (#modeCard: режим, шкала громкости, качество потока), Нормализация | Устройство вывода (#outCard; в нём
+  выключатель профилей устройств #dpOn — списка запомненных устройств в настройках нет),
+  Сведения о формате. Приложение — Трей, Уведомления | Горячие клавиши, Обновления. Данные — Статистика (запись и очистка),
+  Резервная копия, Скачивание треков (#dlCard) | Журнал ошибок, Кэш страниц (#pageCacheCard — снимок «Лайков»), Сброс.
+  Интеграции — Whisper Archive (первой), Подключение к телевизору, Приложения Whisper (core/api.js, settingsCard({ left: true })) |
+  Discord (colbreak), OBS, Пульт (core/remote.js: имя устройства — первым, поле во всю ширину).
 - **Мелочь — не отдельной карточкой.** Одиночный выключатель кладём строкой в близкую по смыслу карточку.
 - **«Подробнее» — одно правило:** зависимые опции (2–3 строки) — прямо под своим выключателем (маскот, вид визуализатора);
   всё, что больше, — в общем окне `openDetails({ title, sub, body, adopt, foot, wide, escape, onClose })` (details.js).
@@ -481,9 +514,9 @@ connect-src 'self' ipc: http://ipc.localhost; font-src 'self' data: blob:`.
   «Трей» (traymini.js): щелчок — меню или мини-плеер (ym_tray), цвет значка app|black|white|style (ym_tray_icon; картинку
   64×64 рисует страница на холсте → tray_icon в lib.rs; style — по --accent/--accent2, перерисовывается при их смене).
   «Боковая панель»: кнопки «Статистика» (listenstats.js, ym_stats_btn, html.no-statsbtn) и «Студия» (studio.js,
-  ym_studio_on — по умолчанию ВЫКЛЮЧЕНА, включается только "1"). Интеграции — Whisper Archive (вставляет core/archive.js первой, через kit.settingsCard в yandex.js) | Discord, OBS,
+  ym_studio_on — по умолчанию ВЫКЛЮЧЕНА, включается только "1"). Интеграции — порядок см. выше (Whisper Archive вставляет core/archive.js первой, через kit.settingsCard в yandex.js),
   «Подключение к телевизору» (#castCard). Карточки настроек плотные (setpage.css): пустые p.status/.dcnote места не занимают.
-  Воспроизведение: «Кэш страниц» (#pageCacheCard) — в левой колонке, под «Переходами».
+  «Кэш страниц» (#pageCacheCard) и «Скачивание треков» (#dlCard) — во вкладке «Данные».
 - Настройки оформления — `cfg` (localStorage `ym_cfg3`, `saveCfg()`, `applyCfg()`, `syncControls()`), значения стиля — `cfg.s[стиль]`.
   Отдельные модули хранят своё под своими ключами (`ym_font`, `ym_hotkeys`, …).
 

@@ -55,6 +55,9 @@ html.mobile .i-out { --ic: var(--m-i-out); } html.mobile .i-int { --ic: var(--m-
 html.mobile .i-stats { --ic: var(--ly-i-stats); } html.mobile .i-studio { --ic: var(--ly-i-studio); }
 html.mobile .i-queue { --ic: var(--m-i-queue); } html.mobile .i-lyrics { --ic: var(--m-i-lyrics); } html.mobile .i-together { --ic: var(--m-i-together); }
 html.mobile .i-sleep { --ic: var(--m-i-sleep); } html.mobile .i-more { --ic: var(--m-i-more); }
+html.mobile .i-friends { --ic: var(--ly-i-friends); }
+/* «Пульт» (core/remote.js): монитор с волной */
+html.mobile .i-remote { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M8 20h8M12 16v4M7 10c1.5-2 3-2 4.5 0s3 2 4.5 0'/%3E%3C/svg%3E"); }
 
 /* лента, которая листается вбок, гаснет у правого края — видно, что там есть ещё (и отступ, чтобы последнюю
    кнопку можно было докрутить из-под затухания) */
@@ -97,7 +100,7 @@ html.mobile .side #search {
   font-size: 16px !important; /* меньше 16px — Android увеличивает страницу при вводе */
 }
 /* четыре раздела: значок и подпись, без «таблеток»; выбранный — цветом акцента */
-html.mobile .app > .side > :is(#wave, #likes, #friendsBtn, #profile) {
+html.mobile .app > .side > :is(#wave, #likes, #settingsBtn, #profile) {
   display: flex !important; flex-direction: column; grid-row: 4; align-items: center; justify-content: center; gap: 3px;
   min-width: 0; height: 56px; min-height: 0; margin: 0; padding: 4px 0 6px !important;
   font-size: 11px !important; line-height: 1.1; letter-spacing: 0 !important; text-align: center; white-space: nowrap;
@@ -119,7 +122,7 @@ html.mobile body > .app::after {
 html.mobile .app > .side > .nav { position: relative; z-index: 1; }
 html.mobile .side > #wave { grid-column: 1; }
 html.mobile .side > #likes { grid-column: 2; }
-html.mobile .side > #friendsBtn { grid-column: 3; }
+html.mobile .side > #settingsBtn { grid-column: 3; }
 html.mobile .side > #profile { grid-column: 4; }
 
 html.mobile .app > .main {
@@ -127,6 +130,27 @@ html.mobile .app > .main {
   padding: 0 var(--m-pad) !important; -webkit-overflow-scrolling: touch;
   touch-action: pan-y; /* свайпы влево-вправо между разделами (mobile.js) — не прокрутка страницы */
 }
+/* потянуть страницу вниз — обновить (mobile/pull.js): кружок под строкой поиска едет за пальцем; стрелка
+   разворачивается, когда отпустить уже можно; пока обновляется — крутится дугой */
+html.mobile .mpull {
+  position: fixed; left: 50%; top: calc(var(--m-top) + 44px); z-index: 30; width: 38px; height: 38px; margin-left: -19px;
+  display: grid; place-items: center; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: color-mix(in srgb, var(--text) 14%, rgba(12, 10, 18, .92)); box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+  transform: translateY(calc(var(--pull, 0px) - 10px)) scale(calc(.6 + var(--k, 0) * .4));
+  transition: opacity .15s;
+}
+html.mobile .mpull.on { opacity: 1; }
+html.mobile .mpull > i {
+  width: 22px; height: 22px; background: var(--text); transform: rotate(calc(var(--k, 0) * 180deg));
+  -webkit-mask: var(--m-i-down) center / contain no-repeat; mask: var(--m-i-down) center / contain no-repeat;
+}
+html.mobile .mpull.ready > i { background: var(--accent); }
+html.mobile .mpull.busy > i {
+  -webkit-mask: none; mask: none; background: none; border-radius: 50%; width: 18px; height: 18px;
+  border: 2.5px solid color-mix(in srgb, var(--text) 25%, transparent); border-top-color: var(--accent);
+  animation: mpullSpin .8s linear infinite;
+}
+@keyframes mpullSpin { to { transform: rotate(360deg); } }
 html.mobile .app > .main { scrollbar-width: none; }
 html.mobile .app > .main::-webkit-scrollbar { width: 0 !important; display: none; }
 

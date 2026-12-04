@@ -391,6 +391,20 @@
         "restorePlayer", "play", "stopForRetry", "offlineFallback", "ctxReady", "recoverPlayback", "outVol", "makeAudio", "vizWanted", "applyViz",
         "ensureVizAudio", "vizStart", "vizStop", "setVizFull", "vfPoke", "LOCAL_BASE", "sleepMs", "rgba", "offQueue", "curLocal", "loadAt", "curFromWa",
         "vizFullOn"].filter((k) => !(k in M) && !(k in window)); return miss.length ? "нет: " + miss.join(", ") : true; }],
+      ["Trusted Types", async () => {
+        // app/tt.js: политика стоит, своя разметка проходит как есть, опасное из чужой строки вырезается
+        const tt = window.trustedTypes;
+        if (!tt?.defaultPolicy) return tt ? "нет политики default" : "движок без Trusted Types";
+        const d = document.createElement("div");
+        d.innerHTML = '<b data-tt-probe="1" class="x">ok</b><img data-tt-probe="1" src="x.png" onerror="1"><a data-tt-probe="1" href="javascript:1">a</a>';
+        const clean = !d.querySelector("[onerror]") && !d.querySelector('a[href^="javascript"]') && d.querySelector("b.x")?.textContent === "ok";
+        const keep = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+        // правило CSP действует: политику с чужим именем создать нельзя (trusted-types default whisper-raw)
+        let enforced = false;
+        try { tt.createPolicy("smoke-probe", { createHTML: (s) => s }); } catch { enforced = true; }
+        if (!enforced) return "CSP без trusted-types — правило не действует";
+        return clean && String(tt.defaultPolicy.createHTML(keep)) === keep;
+      }],
       ["мои плейлисты", async () => { M.goTop(() => M.showLikes("playlists")); await wait(2500); const ok = !document.getElementById("plPage").hidden; tap("#wave", "волна"); await wait(500); return ok; }],
       ["скачанное", async () => { await M.loadGot(); M.syncGot(); M.paintDlAll(); await M.loadDlDir(); return !!document.getElementById("dlPath").textContent; }],
       ["поиск", async () => { const i = document.getElementById("search"); i.focus(); i.value = "Кино"; i.dispatchEvent(new Event("input")); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await wait(2500); const ok = document.querySelector(".main").dataset.page === "search" && document.querySelectorAll("#list li").length > 0; i.value = ""; i.blur(); tap("#wave", "волна"); await wait(400); return ok; }],

@@ -98,6 +98,14 @@ import { setVol } from "./volume.js";
     if (!cfgS.volOn || !vol01(cfgS.prev) || deadline <= Date.now() || cfgS.vol === volume) return;
     cfgS.vol = volume; save(); paintVol();
   });
+  // шкала громкости сменилась (volcurve.js) — своя громкость сна и отложенная обычная тоже, чтобы звучали как раньше
+  window.addEventListener("whisper:volcurve", (e) => {
+    const c = e.detail?.conv;
+    if (typeof c !== "function") return;
+    if (vol01(cfgS.vol)) cfgS.vol = c(cfgS.vol);
+    if (vol01(cfgS.prev)) cfgS.prev = c(cfgS.prev);
+    save(); paintVol();
+  });
   $("#slVol").onchange = (e) => {
     cfgS.volOn = e.target.checked;
     if (!cfgS.volOn) cfgS.prev = null;            // выключили на ходу — громкость остаётся как есть и снова общая

@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -164,6 +167,8 @@ class MainActivity : TauriActivity() {
 
   override fun onDestroy() {
     MediaService.onAction = null
+    netCb?.let { cb -> try { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } catch (_: Exception) {} }
+    netCb = null
     MediaService.stop(this)
     super.onDestroy()
   }
@@ -195,6 +200,43 @@ class MainActivity : TauriActivity() {
     runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) { } }
   }
 
+  /**
+   * Есть ли интернет — сразу в страницу. WebView сам за сетью не следит: navigator.onLine там всегда true, событий
+   * online/offline нет, и без интернета приложение узнавало об обрыве только по таймаутам запросов (десятки секунд
+   * тишины перед переходом на скачанное). setNetworkAvailable выставляет navigator.onLine и шлёт эти события
+   * (offline.js: офлайн-режим сразу; play() без сети сразу берёт скачанное).
+   */
+  private var netCb: ConnectivityManager.NetworkCallback? = null
+  private fun watchNetwork(wv: WebView) {
+    val cm = getSystemService(ConnectivityManager::class.java) ?: return
+    // Кроме «есть ли сеть» — что она сменилась: другая сеть по умолчанию или включили/выключили VPN. Старые
+    // соединения Rust после этого мертвы — страница просит открыть новые (offline.js → whisperNetChanged → net_reset).
+    // Только при настоящей смене: onCapabilitiesChanged приходит и от уровня сигнала, а новые соединения — это
+    // лишнее TLS-рукопожатие на каждом запросе.
+    var lastKey = ""
+    val set = { on: Boolean ->
+      val n = cm.activeNetwork
+      val vpn = cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+      val key = "$on|$n|$vpn"
+      val changed = key != lastKey
+      lastKey = key
+      runOnUiThread {
+        wv.setNetworkAvailable(on)
+        if (changed) wv.evaluateJavascript("window.whisperNetChanged&&window.whisperNetChanged()", null)
+      }
+    }
+    val now = { cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
+    set(now())
+    netCb?.let { try { cm.unregisterNetworkCallback(it) } catch (_: Exception) {} }
+    netCb = object : ConnectivityManager.NetworkCallback() {
+      override fun onAvailable(network: Network) = set(now())
+      // пропала одна сеть (ушли из Wi-Fi) — может остаться другая (мобильная): спрашиваем, что сейчас активно
+      override fun onLost(network: Network) = set(now())
+      override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = set(now())
+    }
+    try { cm.registerDefaultNetworkCallback(netCb!!) } catch (_: Exception) { netCb = null }
+  }
+
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
     // Процесс страницы (renderer) по умолчанию теряет приоритет, когда окна не видно, — Android может его
@@ -205,9 +247,21 @@ class MainActivity : TauriActivity() {
     // Мост к странице. В нём только безопасное: отступы панелей и «что играет» для уведомления — он виден любой
     // странице в окне, в том числе странице входа Яндекса (худшее, что она может, — поменять текст уведомления).
     webView.addJavascriptInterface(Bridge(), "WhisperAndroid")
-    MediaService.onAction = { a, pos ->
+    watchNetwork(webView)
+    // Окно спрятали (свернули, погасили экран): WebView узнаёт об этом и говорит странице «не видно», а мы потом
+    // возвращали «видно» (keepPageAwake) — с задержкой до 300 мс. В этот промежуток звук на полсекунды пропадал.
+    // Теперь «видно» возвращается в тот же миг, в том же проходе системы, — странице и звуку не успевает стать «скрыто».
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      webView.viewTreeObserver.addOnWindowVisibilityChangeListener { vis ->
+        if (vis != android.view.View.VISIBLE) {
+          webView.onResume()
+          webView.dispatchWindowVisibilityChanged(android.view.View.VISIBLE)
+        }
+      }
+    }
+    MediaService.onAction = { a, pos, src ->
       runOnUiThread {
-        webView.evaluateJavascript("window.whisperMediaAction&&window.whisperMediaAction('$a',$pos)", null)
+        webView.evaluateJavascript("window.whisperMediaAction&&window.whisperMediaAction('$a',$pos,'$src')", null)
       }
     }
     // Отступы от строки состояния, выреза камеры и полоски жестов. В CSS есть env(safe-area-inset-*), но старые

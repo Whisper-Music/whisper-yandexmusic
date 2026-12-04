@@ -231,7 +231,7 @@ fn read_req(s: &mut TcpStream) -> Option<Req> {
     Some(Req { method, path: pct_decode(&path), query, headers, body })
 }
 
-const CSP: &str = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' blob:; \
+const CSP: &str = "default-src 'none'; script-src 'self'; worker-src 'self'; require-trusted-types-for 'script'; trusted-types default whisper-raw; style-src 'self' blob:; \
 img-src 'self' data: blob: https://*.yandex.net https://*.yandex.ru https://cdn.discordapp.com/avatars/; \
 media-src 'self' blob: https://*.yandex.net; connect-src 'self'; font-src 'self' data: blob:; \
 object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";

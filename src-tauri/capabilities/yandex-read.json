@@ -12,6 +12,7 @@
     "allow-ym-track-format",
     "allow-ym-lyrics",
     "allow-fetch-bytes",
-    "allow-fetch-range"
+    "allow-fetch-range",
+    "allow-net-reset"
   ]
 }

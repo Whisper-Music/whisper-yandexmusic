@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-wa-remote-commands"
+description = "Enables the wa_remote_commands command without any pre-configured scope."
+commands.allow = ["wa_remote_commands"]
+
+[[permission]]
+identifier = "deny-wa-remote-commands"
+description = "Denies the wa_remote_commands command without any pre-configured scope."
+commands.deny = ["wa_remote_commands"]

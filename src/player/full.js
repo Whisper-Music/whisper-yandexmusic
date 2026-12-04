@@ -3,7 +3,7 @@
 // (свой $); queue, audio, togglePlay… из main.js — по имени внутри функций (модуль видит глобальную область обычных скриптов).
 // Наружу — через window в конце файла (main.js, yandex.js, cli.js, mobile.js вызывают их по имени). Свои переменные
 // (fullRun, fPeek…) снаружи не меняют: для этого fullResume, fullPeek, lyricsForget.
-import { COVER_W, fill, fmtTime, invoke, setText } from "../app/base.js";
+import { COVER_W, fill, fmtTime, invoke, setCover, setText } from "../app/base.js";
 import { albumOf, cover, fillArtists } from "../app/list.js";
 import { showToast } from "../app/menu.js";
 import { navigate } from "../app/nav.js";
@@ -173,7 +173,7 @@ async function loadFullLyrics(t, only = null) {
 
 function fillFull(t) {
   const big = cover(t, "800x800");
-  $("#fCover").src = big;
+  setCover($("#fCover"), big);
   $("#fBg").style.backgroundImage = big ? `url("${cover(t, "400x400")}")` : "none";
   $("#fTitle").textContent = t.title;
   fillArtists($("#fArtist"), t);

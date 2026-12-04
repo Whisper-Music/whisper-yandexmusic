@@ -7,6 +7,7 @@
   <!-- значок вкладки в браузерной версии (окну приложения не нужен) -->
   <link rel="icon" type="image/png" href="favicon.png" />
   <!-- без defer, первым: стиль прошлого запуска и «шторка» до первой отрисовки (boot.js) -->
+  <script src="app/tt.js"></script>      <!-- Trusted Types: первым, до любой записи в innerHTML -->
   <script src="app/boot.js"></script>
   <!-- без defer, сразу после boot.js: телефон — класс html.mobile до первой отрисовки (mobile.js, mobile.css) -->
   <script src="mobile/mobile.js"></script>
@@ -67,6 +68,7 @@
   <script type="module" src="settings/tabs.js"></script>
   <script type="module" src="look/lolitta.js"></script>
   <script type="module" src="app/window.js"></script>
+  <script type="module" src="player/volcurve.js"></script>
   <script type="module" src="player/volume.js"></script>
   <script type="module" src="player/modes.js"></script>
   <script type="module" src="player/like.js"></script>
@@ -130,6 +132,10 @@
   <!-- свой профиль Whisper Archive (core/profile.js): открывается из «Профиля» (выбор Яндекс / архив — main.js) -->
   <link rel="stylesheet" href="core/profile.css" />
   <script src="core/profile.js" defer></script>
+  <!-- «Пульт» — общий модуль ядра (Whisper Archive: /api/remote, Rust — whisper/remote.rs): управлять другим своим
+       устройством и принимать команды; страница — kit.page (#remotePage), карточка — Интеграции -->
+  <link rel="stylesheet" href="core/remote.css" />
+  <script src="core/remote.js" defer></script>
   <script type="module" src="pages/listenstats.js"></script>
   <script type="module" src="player/plays.js"></script>
   <!-- кэш приложения: популярные нескачанные треки и проигранное из текущего плейлиста (cache.rs) -->
@@ -340,6 +346,10 @@
 
       <!-- «Друзья» (core/friends.js рисует содержимое сам; показывает/прячет — kit.page в yandex.js) -->
       <section id="friendsPage" class="kitpage" hidden></section>
+      <!-- «Пульт» (core/remote.js): кнопки в боковой панели нет — #remoteBtn скрыт, страницу открывают профиль телефона
+           и карточка «Пульт» в настройках (Whisper.modules.remote.open) -->
+      <button class="nav" id="remoteBtn" type="button" hidden>Пульт</button>
+      <section id="remotePage" class="kitpage" hidden></section>
       <!-- «Профиль» → Whisper Archive (core/profile.js; кнопка — #profile, щелчок по ней обрабатывает main.js) -->
       <section id="waprofilePage" class="kitpage" hidden></section>
 
@@ -569,32 +579,31 @@
           <label class="slide" id="xfDjRow" title="Сколько секунд треки звучат вместе"><span>Наложение · <b id="xfDjLenV">8 с</b></span><input type="range" id="xfDjLen" min="2" max="15" step="1" /></label>
           <label class="switch" title="Пока играет «Моя волна», следующим ставится трек с похожим темпом и в соседней тональности — из тех, что волна уже прислала. Подходящего нет — порядок не меняется"><input type="checkbox" id="xfMatch" /><i></i><span>Волна по темпу и тональности</span></label>
         </div>
-        <div class="card" id="pageCacheCard" data-tab="play">
-          <h3>Кэш страниц <i class="hint" title="Список «Лайков» хранится на диске: после запуска страница появляется сразу, а у Яндекса спрашиваются только новые треки. Описания треков (обложки, доступность) обновляются раз в сутки. Плейлисты и авторы хранятся в памяти до перезапуска.">i</i></h3>
-          <div class="pcrows">
-            <span>Снимок «Лайков»</span><b id="pcSnap">—</b>
-            <span>Описания треков</span><b id="pcAt">—</b>
-            <span>Чтение с диска</span><b id="pcRead">—</b>
-            <span>Последнее открытие</span><b id="pcLast">—</b>
-            <span>В памяти</span><b id="pcMem">—</b>
-          </div>
-          <div class="row">
-            <button class="nav" id="pcRefresh">Обновить</button>
-            <button class="nav danger" id="pcClear" title="Стереть снимок «Лайков» с диска. Следующий запуск загрузит лайки с Яндекса заново и сохранит новый снимок">Сбросить снимок</button>
-          </div>
-        <div class="card colbreak" id="dlCard" data-tab="play">
-          <h3>Скачивание треков</h3>
-          <div class="dlpath"><small>Папка для треков</small><span id="dlPath">—</span></div>
-          <div class="row">
-            <button class="nav" id="dlPick">Выбрать папку…</button>
-            <button class="nav" id="dlOpen">Открыть папку</button>
-            <button class="nav" id="dlReset">По умолчанию</button>
-          </div>
-          <p class="status" id="dlNote"></p>
-        </div>
-        <div class="card" id="cacheCard" data-tab="play">
+        <div class="card colbreak" id="cacheCard" data-tab="play">
           <h3>Кэш <i class="hint" title="Нескачанные треки, которые ты слушаешь чаще всего, уже проигранное из текущего плейлиста и последние треки Моей волны лежат на диске — играют сразу и без интернета. Скачанные треки в кэш не попадают.">i</i></h3>
-          <div class="lyrow"><span>Размер</span><div class="lyseg" id="cacheLimit">
+          <div class="lyrow" title="Кому кэш отдаёт место. Точные числа — «Настроить подробно…»"><span>Приоритет</span><div class="lyseg" id="cacheMode">
+            <button class="chip" data-v="wave" title="Больше места Моей волне: на диске 50 последних треков волны, часто слушаемым — до 40% кэша">Популярные треки</button>
+            <button class="chip" data-v="fav" title="Больше места часто слушаемым: до 70% кэша, у Моей волны — 20 последних треков">Любимые треки</button>
+          </div></div>
+          <label class="switch" title="Проигранные треки текущего альбома или плейлиста остаются на диске, пока ты его слушаешь; переключился на другой — удаляются. Часто слушаемые остаются. Сколько места держат часто слушаемые, а сколько остаётся плейлисту и Моей волне, — «Настроить подробно…»"><input type="checkbox" id="cachePl" /><i></i><span>Сохранять текущий плейлист</span></label>
+          <label class="switch" title="Пока играет трек, следующий из очереди (лайки, плейлист, Моя волна, комната «Слушать вместе») уже ложится на диск — переключение без ожидания сети. Работает, когда кэш включён"><input type="checkbox" id="pfOn" checked /><i></i><span>Загружать следующий трек заранее</span></label>
+          <div class="dlpath"><small>Папка кэша</small><span id="cachePath">—</span></div>
+          <p class="status" id="cacheNote"></p>
+          <div id="cacheBar" class="cachebar" hidden><i data-k="pop"></i><i data-k="pl"></i><i data-k="wave"></i></div>
+          <div id="cacheLegend" class="cachelegend" hidden>
+            <span data-k="pop" title="Трек становится часто слушаемым, когда его дослушали несколько раз. Чем чаще и недавнее он играет среди всего, что ты слушаешь, тем дольше остаётся. Не хватает места — первыми уходят те, что слушаешь реже"><i></i>Часто слушаемые <b></b></span>
+            <span data-k="pl"><i></i>Плейлист <b></b></span>
+            <span data-k="wave"><i></i>Моя волна <b></b></span>
+            <span data-k="free"><i></i>Свободно <b></b></span>
+          </div>
+          <div class="row">
+            <button class="nav" id="cacheMore">Настроить подробно…</button>
+            <button class="nav" id="cacheOpen">Открыть папку</button>
+            <button class="nav danger" id="cacheClear">Очистить кэш</button>
+          </div>
+          <!-- окно «Настроить подробно…» (cache.js → openDetails, adopt): на время окна блок переезжает туда -->
+          <div id="cacheMoreBox" class="cachemore" hidden>
+          <div class="lyrow"><span>Общий размер кэша</span><div class="lyseg" id="cacheLimit">
             <button class="chip" data-v="0" title="Кэш выключен и очищен">Выкл</button>
             <button class="chip" data-v="512">500 МБ</button>
             <button class="chip" data-v="1024">1 ГБ</button>
@@ -602,8 +611,6 @@
             <button class="chip" data-v="5120">5 ГБ</button>
             <button class="chip" data-v="10240">10 ГБ</button>
           </div></div>
-          <label class="switch" title="Проигранные треки текущего альбома или плейлиста остаются на диске, пока ты его слушаешь; переключился на другой — удаляются. Популярные треки остаются. Под плейлист и Мою волну всегда остаётся не меньше 30% кэша"><input type="checkbox" id="cachePl" /><i></i><span>Сохранять текущий плейлист</span></label>
-          <label class="switch" title="Пока играет трек, следующий из очереди (лайки, плейлист, Моя волна, комната «Слушать вместе») уже ложится на диск — переключение без ожидания сети. Работает, когда кэш включён"><input type="checkbox" id="pfOn" checked /><i></i><span>Загружать следующий трек заранее</span></label>
           <div class="lyrow" title="Последние дослушанные треки Моей волны остаются на диске: назад, история и без интернета — сразу с диска. Старые уходят сами"><span>Моя волна</span><div class="lyseg" id="cacheWave">
             <button class="chip" data-v="0" title="Треки волны не кэшировать">Выкл</button>
             <button class="chip" data-v="10">10</button>
@@ -611,39 +618,28 @@
             <button class="chip" data-v="50">50</button>
             <button class="chip" data-v="100">100</button>
           </div></div>
-          <div class="dlpath"><small>Папка кэша</small><span id="cachePath">—</span></div>
-          <p class="status" id="cacheNote"></p>
-          <div id="cacheBar" class="cachebar" hidden><i data-k="pop"></i><i data-k="pl"></i><i data-k="wave"></i></div>
-          <div id="cacheLegend" class="cachelegend" hidden>
-            <span data-k="pop" title="Чем чаще и чем недавнее, среди всего, что ты слушаешь, играет трек, тем он популярнее. Популярные держат до 70% кэша, остальное — для текущего плейлиста и Моей волны. Не хватает места — первыми уходят наименее популярные"><i></i>Популярные <b></b></span>
-            <span data-k="pl"><i></i>Плейлист <b></b></span>
-            <span data-k="wave"><i></i>Моя волна <b></b></span>
-            <span data-k="free"><i></i>Свободно <b></b></span>
+            <div class="lyrow" title="Сколько места часто слушаемые держат даже тогда, когда его не хватает. Остальное — текущему плейлисту и Моей волне. Свободное место часто слушаемые занимают и сверх доли, но новый трек плейлиста или волны вытесняет их обратно"><span>Доля часто слушаемых</span><div class="cacheshare"><input type="range" id="cacheShare" min="10" max="90" step="5" /><b id="cacheShareVal">70%</b></div></div>
+            <div class="lyrow" title="Сколько раз дослушать трек, чтобы он стал часто слушаемым и лёг в кэш надолго"><span>Прослушиваний до «часто слушаемого»</span><div class="lyseg" id="cachePlays">
+              <button class="chip" data-v="2">2</button>
+              <button class="chip" data-v="3">3</button>
+              <button class="chip" data-v="5">5</button>
+              <button class="chip" data-v="8">8</button>
+            </div></div>
+            <div class="lyrow" title="Трек, который давно не включали, теряет место в кэше: его «вес» падает вдвое, пока ты слушаешь столько других треков. Время без приложения не считается"><span>Затухание</span><div class="lyseg" id="cacheHalf">
+              <button class="chip" data-v="150" title="Вдвое за 150 других треков">Быстро</button>
+              <button class="chip" data-v="400" title="Вдвое за 400 других треков">Обычно</button>
+              <button class="chip" data-v="1000" title="Вдвое за 1000 других треков">Медленно</button>
+              <button class="chip" data-v="5000" title="Вдвое за 5000 других треков — любимое держится почти всегда">Почти нет</button>
+            </div></div>
           </div>
-          <div class="row">
-            <button class="nav" id="cacheOpen">Открыть папку</button>
-            <button class="nav danger" id="cacheClear">Очистить кэш</button>
-          </div>
-        </div>
         </div>
 
-        <!-- ===== Звук: Устройство, Профили | Вывод и качество, Нормализация, Формат ===== -->
-        <div class="card" id="outCard" data-tab="out">
-          <h3>Устройство вывода <i class="hint" title="Для названий устройств Windows просит доступ к микрофону — Whisper берёт его на мгновение и ничего не записывает.">i</i></h3>
-          <div id="outList" class="outlist" role="radiogroup" aria-label="Устройство вывода"></div>
-          <div class="row"><button type="button" class="nav" id="outRefresh">Обновить список</button></div>
-          <p class="status" id="outNote"></p>
-        </div>
-        <div class="card" id="dpCard" data-tab="out">
-          <h3>Профили устройств <i class="hint" title="Громкость, нормализация, режим вывода и эквалайзер запоминаются для каждого устройства отдельно и возвращаются, когда звук снова идёт на него.">i</i></h3>
-          <label class="switch"><input type="checkbox" id="dpOn" /><i></i><span>Подстраивать звук под устройство</span></label>
-          <div id="dpList" class="outlist" aria-label="Запомненные устройства"></div>
-          <p class="status" id="dpNote"></p>
-        </div>
-        <div class="card colbreak" id="modeCard" data-tab="out">
+        <!-- ===== Звук: Вывод и качество, Нормализация | Устройство вывода (+ профили устройств), Формат ===== -->
+        <div class="card" id="modeCard" data-tab="out">
           <h3>Вывод и качество</h3>
           <div class="lyrow"><span>Режим вывода</span><div class="lyseg" id="omSeg"><button class="chip active" data-v="shared" title="Через микшер Windows, вместе со звуками других программ.">Общий</button><button class="chip" data-v="excl" title="Напрямую на устройство, в формате трека — мимо микшера Windows.">Эксклюзивный</button></div></div>
           <p class="status" id="omNote"></p>
+          <div class="lyrow" id="vcRow" title="Как ползунок громкости меняет звук. Сменишь — на слух громкость останется той же, сдвинется только ползунок."><span>Громкость ползунком</span><div class="lyseg" id="vcSeg"><button class="chip" data-v="exp" title="Как слышит ухо: каждый шаг ползунка — одинаковая прибавка на слух, вся шкала рабочая.">По экспоненте</button><button class="chip" data-v="lin" title="Громкость прямо пропорциональна ползунку: верхняя половина шкалы почти не слышна, тихие уровни — в самом низу.">Линейно</button></div></div>
           <div class="lyrow" id="qualCard" title="Скачанные треки всегда в лучшем качестве. FLAC Яндекс сторонним программам не отдаёт."><span>Качество потока</span><div class="lyseg" id="qlSeg"><button class="chip" data-v="high" title="Самый высокий битрейт — обычно MP3 320 кбит/с.">Лучшее</button><button class="chip" data-v="low" title="Самый низкий битрейт — меньше трафика.">Экономное</button></div></div>
         </div>
         <div class="card" id="normCard" data-tab="out">
@@ -663,6 +659,13 @@
             </div></div>
             <label class="switch" title="Не выше пика трека — без искажений. В общем режиме трек сначала загружается целиком."><input type="checkbox" id="nmBoost" /><i></i><span>Поднимать тихие треки</span></label>
           </div>
+        </div>
+        <div class="card colbreak" id="outCard" data-tab="out">
+          <h3>Устройство вывода <i class="hint" title="Для названий устройств Windows просит доступ к микрофону — Whisper берёт его на мгновение и ничего не записывает.">i</i></h3>
+          <div id="outList" class="outlist" role="radiogroup" aria-label="Устройство вывода"></div>
+          <div class="row"><button type="button" class="nav" id="outRefresh">Обновить список</button></div>
+          <label class="switch" id="dpRow" title="Громкость, нормализация, режим вывода и эквалайзер запоминаются для каждого устройства отдельно и возвращаются, когда звук снова идёт на него."><input type="checkbox" id="dpOn" /><i></i><span>Свои настройки звука для каждого устройства</span></label>
+          <p class="status" id="outNote"></p>
         </div>
         <div class="card" id="fmtCard" data-tab="out">
           <h3>Сведения о формате</h3>
@@ -740,11 +743,35 @@
           <div class="dcline"><span class="dcnote" id="bkAuto" title="Whisper сам сохраняет настройки и список скачанных треков на случай повреждения">Автокопии: —</span><button type="button" class="nav" id="bkAutoBtn">Автокопии…</button></div>
           <p class="status" id="bkNote"></p>
         </div>
+        <div class="card" id="dlCard" data-tab="data">
+          <h3>Скачивание треков</h3>
+          <div class="dlpath"><small>Папка для треков</small><span id="dlPath">—</span></div>
+          <div class="row">
+            <button class="nav" id="dlPick">Выбрать папку…</button>
+            <button class="nav" id="dlOpen">Открыть папку</button>
+            <button class="nav" id="dlReset">По умолчанию</button>
+          </div>
+          <p class="status" id="dlNote"></p>
+        </div>
         <div class="card colbreak" id="logCard" data-tab="data">
           <h3>Журнал ошибок <i class="hint" title="Если что-то не работает — сохрани журнал и пришли автору файлом. В нём только ошибки и сведения о приложении и системе: без токенов, паролей и списков треков">i</i></h3>
           <p class="dcnote" id="logInfo">Ошибок нет</p>
           <div class="row"><button type="button" class="nav" id="logSave">Сохранить файл…</button><button type="button" class="nav" id="logCopy">Скопировать</button><button type="button" class="nav danger" id="logClear" title="Начать журнал заново: очисти, повтори то, что ломалось, и сохрани">Очистить</button></div>
           <p class="status" id="logNote"></p>
+        </div>
+        <div class="card" id="pageCacheCard" data-tab="data">
+          <h3>Кэш страниц <i class="hint" title="Список «Лайков» хранится на диске: после запуска страница появляется сразу, а у Яндекса спрашиваются только новые треки. Описания треков (обложки, доступность) обновляются раз в сутки. Плейлисты и авторы хранятся в памяти до перезапуска.">i</i></h3>
+          <div class="pcrows">
+            <span>Снимок «Лайков»</span><b id="pcSnap">—</b>
+            <span>Описания треков</span><b id="pcAt">—</b>
+            <span>Чтение с диска</span><b id="pcRead">—</b>
+            <span>Последнее открытие</span><b id="pcLast">—</b>
+            <span>В памяти</span><b id="pcMem">—</b>
+          </div>
+          <div class="row">
+            <button class="nav" id="pcRefresh">Обновить</button>
+            <button class="nav danger" id="pcClear" title="Стереть снимок «Лайков» с диска. Следующий запуск загрузит лайки с Яндекса заново и сохранит новый снимок">Сбросить снимок</button>
+          </div>
         </div>
         <div class="card" id="resetCard" data-tab="data">
           <h3>Сброс</h3>

@@ -1,14 +1,16 @@
 // Кэш приложения: нескачанные треки, которые не нужно каждый раз тянуть с Яндекса (src/cache.js).
 //
-//   * «популярные» — трек дослушали POP_PLAYS раз: ложится в кэш и живёт дольше всех. У каждого трека есть
-//     популярность (score): +1 за прослушивание и затухание вдвое за каждые HALF_PLAYS прослушиваний ДРУГИХ треков.
+//   * «популярные» (в интерфейсе — «часто слушаемые») — трек дослушали pop_plays раз (по умолчанию 3): ложится в кэш
+//     и живёт дольше всех. У каждого трека есть популярность (score): +1 за прослушивание и затухание вдвое за каждые
+//     half_plays (по умолчанию 400) прослушиваний ДРУГИХ треков.
 //     Часы не идут — затухание считается по прослушиваниям, поэтому неделя без приложения ничего не меняет,
 //     а трек, который давно не включали, пока слушаешь другое, сползает к концу очереди;
 //   * «текущий плейлист» — уже проигранные треки того, что сейчас слушается (альбом, плейлист, лайки…):
 //     при переключении на другой плейлист такие треки (если они не популярные) удаляются;
 //   * «Моя волна» — дослушанные треки волны: последние wave_max (по умолчанию 20), старые уходят сами;
 //     смена плейлиста их не трогает (волна — не плейлист);
-//   * лимит размера: популярным принадлежит POP_SHARE % кэша, остальное — текущему плейлисту и волне.
+//   * лимит размера: популярным принадлежит pop_share % кэша (по умолчанию 70), остальное — текущему плейлисту и волне.
+//     Все три числа — настройки (cache_config; окно «Настроить подробно…» в карточке «Кэш», src/player/cache.js).
 //     Свободное место популярные занимают, но новый трек плейлиста или волны вытесняет их обратно до своей доли
 //     (наименее популярные первыми). Свои — плейлист и волна — вытесняют друг друга, давние первыми.
 //     Лимит 0 — кэш выключен (и очищен).
@@ -29,12 +31,15 @@ use tauri_plugin_opener::OpenerExt;
 
 const INDEX_FILE: &str = "index.json";
 const INDEX_MAX_BYTES: u64 = 8 * 1024 * 1024;
-/// Сколько раз дослушать трек, чтобы он стал «популярным».
+/// Сколько раз дослушать трек, чтобы он стал «популярным» (по умолчанию и границы настройки).
 const POP_PLAYS: u32 = 3;
+const POP_PLAYS_RANGE: (u32, u32) = (1, 20);
 /// Популярность падает вдвое за столько прослушиваний других треков (~день-два, если слушать много).
 const HALF_PLAYS: f64 = 400.0;
+const HALF_PLAYS_RANGE: (f64, f64) = (50.0, 5000.0);
 /// Доля кэша (%), которую популярные держат и при нехватке места; остальное — плейлисту и волне.
 const POP_SHARE: u64 = 70;
+const POP_SHARE_RANGE: (u64, u64) = (10, 90);
 /// Сколько треков помнить в счётчике прослушиваний (самые давние забываются).
 const PLAYS_MAX: usize = 5000;
 const DEFAULT_LIMIT_MB: u64 = 1024;
@@ -95,6 +100,14 @@ struct Index {
     /// сколько треков дослушано всего — «часы» затухания популярности
     #[serde(default)]
     tick: u64,
+    /// доля кэша для популярных (%), сколько прослушиваний до «популярного», за сколько прослушиваний других
+    /// треков популярность падает вдвое — настройки; в старом индексе их нет — значения по умолчанию
+    #[serde(default = "pop_share_default")]
+    pop_share: u64,
+    #[serde(default = "pop_plays_default")]
+    pop_plays: u32,
+    #[serde(default = "half_plays_default")]
+    half_plays: f64,
 }
 
 fn yes() -> bool {
@@ -105,9 +118,32 @@ fn wave_default() -> u32 {
     DEFAULT_WAVE_MAX
 }
 
+fn pop_share_default() -> u64 {
+    POP_SHARE
+}
+
+fn pop_plays_default() -> u32 {
+    POP_PLAYS
+}
+
+fn half_plays_default() -> f64 {
+    HALF_PLAYS
+}
+
 impl Default for Index {
     fn default() -> Self {
-        Self { limit_mb: DEFAULT_LIMIT_MB, playlist: true, current: None, wave_max: DEFAULT_WAVE_MAX, items: HashMap::new(), plays: HashMap::new(), tick: 0 }
+        Self {
+            limit_mb: DEFAULT_LIMIT_MB,
+            playlist: true,
+            current: None,
+            wave_max: DEFAULT_WAVE_MAX,
+            items: HashMap::new(),
+            plays: HashMap::new(),
+            tick: 0,
+            pop_share: POP_SHARE,
+            pop_plays: POP_PLAYS,
+            half_plays: HALF_PLAYS,
+        }
     }
 }
 
@@ -156,7 +192,7 @@ fn remove_item(d: &std::path::Path, idx: &mut Index, id: &str) {
 fn score(idx: &Index, id: &str) -> f64 {
     idx.plays.get(id).map_or(0.0, |p| {
         let base = if p.s > 0.0 { p.s } else { p.n as f64 };
-        base * 0.5f64.powf(idx.tick.saturating_sub(p.t) as f64 / HALF_PLAYS)
+        base * 0.5f64.powf(idx.tick.saturating_sub(p.t) as f64 / idx.half_plays.clamp(HALF_PLAYS_RANGE.0, HALF_PLAYS_RANGE.1))
     })
 }
 
@@ -169,7 +205,7 @@ fn evict(d: &std::path::Path, idx: &mut Index, keep: Option<&str>) {
     if total <= limit {
         return;
     }
-    let cap = limit * POP_SHARE / 100;
+    let cap = limit * idx.pop_share.clamp(POP_SHARE_RANGE.0, POP_SHARE_RANGE.1) / 100;
     let mut pop_total: u64 = idx.items.values().filter(|i| i.pop).map(|i| i.size).sum();
     let mut pops: Vec<(String, f64, u64)> =
         idx.items.iter().filter(|(id, it)| it.pop && Some(id.as_str()) != keep).map(|(id, it)| (id.clone(), score(idx, id), it.size)).collect();
@@ -268,6 +304,9 @@ pub struct CacheInfo {
     wave_bytes: u64,
     pl_count: usize,
     wave_count: usize,
+    pop_share: u64,
+    pop_plays: u32,
+    half_plays: f64,
 }
 
 /// Вид трека в кэше для подсчёта места: 0 — популярный, 1 — плейлист, 2 — волна.
@@ -302,6 +341,9 @@ pub fn cache_info(app: AppHandle) -> Result<CacheInfo, String> {
         wave_bytes: sum(2),
         pl_count: cnt(1),
         wave_count: cnt(2),
+        pop_share: idx.pop_share,
+        pop_plays: idx.pop_plays,
+        half_plays: idx.half_plays,
     })
 }
 
@@ -312,10 +354,20 @@ pub fn cache_ids(app: AppHandle) -> Vec<String> {
     read(&app).items.into_keys().collect()
 }
 
-/// Настройки: лимит (МБ, 0 — кэш выключен), «сохранять текущий плейлист» и сколько треков «Моей волны» хранить
-/// (0 — волну не кэшировать). Возвращает номера, что остались.
+/// Настройки: лимит (МБ, 0 — кэш выключен), «сохранять текущий плейлист», сколько треков «Моей волны» хранить
+/// (0 — волну не кэшировать), доля популярных (%), прослушиваний до «популярного» и затухание популярности
+/// (вдвое за столько прослушиваний других треков). Значения вне границ подрезаются. Возвращает номера, что остались.
 #[tauri::command(async)]
-pub fn cache_config(app: AppHandle, limit_mb: Option<u64>, playlist: Option<bool>, wave_max: Option<u32>) -> Result<Vec<String>, String> {
+#[allow(clippy::too_many_arguments)]
+pub fn cache_config(
+    app: AppHandle,
+    limit_mb: Option<u64>,
+    playlist: Option<bool>,
+    wave_max: Option<u32>,
+    pop_share: Option<u64>,
+    pop_plays: Option<u32>,
+    half_plays: Option<f64>,
+) -> Result<Vec<String>, String> {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = dir(&app)?;
     let mut idx = read(&app);
@@ -331,6 +383,21 @@ pub fn cache_config(app: AppHandle, limit_mb: Option<u64>, playlist: Option<bool
     if let Some(n) = wave_max {
         idx.wave_max = n.min(MAX_WAVE);
         trim_wave(&d, &mut idx);
+    }
+    if let Some(v) = pop_share {
+        idx.pop_share = v.clamp(POP_SHARE_RANGE.0, POP_SHARE_RANGE.1);
+    }
+    if let Some(v) = half_plays.filter(|v| v.is_finite()) {
+        idx.half_plays = v.clamp(HALF_PLAYS_RANGE.0, HALF_PLAYS_RANGE.1);
+    }
+    if let Some(v) = pop_plays {
+        // порог сменился — кто в кэше популярный, решается заново по тем же счётчикам прослушиваний
+        idx.pop_plays = v.clamp(POP_PLAYS_RANGE.0, POP_PLAYS_RANGE.1);
+        let n = idx.pop_plays;
+        let plays = idx.plays.clone();
+        for (id, it) in idx.items.iter_mut() {
+            it.pop = plays.get(id).is_some_and(|p| p.n >= n);
+        }
     }
     if idx.limit_mb == 0 {
         let ids: Vec<String> = idx.items.keys().cloned().collect();
@@ -404,12 +471,13 @@ pub async fn cache_played(app: AppHandle, id: String, ctx: Option<String>, wave:
         let t = now();
         idx.tick += 1;
         let (tick, s) = (idx.tick, score(&idx, &id) + 1.0);
+        let idx_pop_plays = idx.pop_plays.clamp(POP_PLAYS_RANGE.0, POP_PLAYS_RANGE.1);
         let p = idx.plays.entry(id.clone()).or_default();
         p.n = p.n.saturating_add(1);
         p.last = t;
         p.s = s;
         p.t = tick;
-        let pop = p.n >= POP_PLAYS;
+        let pop = p.n >= idx_pop_plays;
         if idx.plays.len() > PLAYS_MAX {
             let mut v: Vec<(String, u64)> = idx.plays.iter().map(|(k, p)| (k.clone(), p.last)).collect();
             v.sort_by_key(|x| x.1);
@@ -608,6 +676,28 @@ mod tests {
         idx.items.insert("r".into(), it(mb, false, true, 0));
         evict(&d, &mut idx, Some("q"));
         assert!(idx.items.contains_key("q") && idx.items.contains_key("1"));
+    }
+
+    #[test]
+    fn settings_defaults_and_bounds() {
+        // старый index.json без новых полей — значения по умолчанию
+        let old: Index = serde_json::from_str(r#"{"limit_mb":1024}"#).unwrap();
+        assert_eq!((old.pop_share, old.pop_plays, old.half_plays), (POP_SHARE, POP_PLAYS, HALF_PLAYS));
+        // доля из настроек влияет на вытеснение: 40 % от 10 МБ — популярные уходят до 4 МБ
+        let d = std::env::temp_dir().join(format!("yd-cache-share40-{}", std::process::id()));
+        let mb = 1024 * 1024;
+        let mut idx = Index { limit_mb: 10, tick: 10, pop_share: 40, ..Default::default() };
+        for k in 0..9u64 {
+            idx.items.insert(k.to_string(), it(mb, true, false, 0));
+            idx.plays.insert(k.to_string(), Plays { n: 3, s: 10.0 - k as f64, t: 10, ..Default::default() });
+        }
+        idx.items.insert("w".into(), it(6 * mb, false, true, 0));
+        evict(&d, &mut idx, Some("w"));
+        assert_eq!(idx.items.values().filter(|i| i.pop).count(), 4);
+        // затухание из настроек: вдвое быстрее — вдвое меньше популярность за то же число прослушиваний
+        let mut a = Index { tick: 200, half_plays: 100.0, ..Default::default() };
+        a.plays.insert("x".into(), Plays { n: 4, s: 4.0, t: 100, ..Default::default() });
+        assert!((score(&a, "x") - 2.0).abs() < 1e-9);
     }
 
     #[test]

@@ -2,6 +2,12 @@
 // тем — это десятки миллисекунд на тему, и при запуске они стояли прямо перед показом интерфейса. DOM здесь не нужен:
 // тот же core/wmt.js, что и на странице. Обратно уходят данные темы без методов (их возвращает theme.js → revive),
 // байты ресурсов — без копирования (transfer).
+// Trusted Types (app/tt.js): если правило действует и в воркере — адрес скрипта только свой
+try {
+  self.trustedTypes?.createPolicy?.("default", {
+    createScriptURL: (u) => (new URL(String(u), self.location.href).origin === self.location.origin ? String(u) : null),
+  });
+} catch {}
 importScripts("../core/wmt.js");
 
 self.onmessage = async ({ data: { id, input } }) => {

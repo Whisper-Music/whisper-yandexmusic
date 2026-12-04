@@ -5,6 +5,7 @@
 import { fill, ICON, wReport } from "../app/base.js";
 import { hook, thSync } from "../look/config.js";
 import { outVol } from "./core.js";
+import { volConvert, volCurve, volCurveSet } from "./volcurve.js";
 const $ = (s) => document.querySelector(s);
 
 let lastVol = parseFloat(localStorage.getItem("ym_lastvol")) || 0.8;
@@ -22,6 +23,26 @@ function setVol(v) {
   wReport({ volume });
 }
 $("#vol").addEventListener("input", (e) => setVol(e.target.value / 100));
+// Шкала громкости (volcurve.js): по экспоненте или линейно. При смене на слух ничего не меняется — пересчитываются
+// положения ползунка: текущее, «вернуть звук» и те, что хранят режим сна и профили устройств (событие whisper:volcurve)
+function setVolCurve(to) {
+  if (to === volCurve()) return;
+  const conv = volConvert(volCurve(), to);
+  volCurveSet(to);
+  lastVol = conv(lastVol);
+  try { localStorage.setItem("ym_lastvol", String(lastVol)); } catch {}
+  window.dispatchEvent(new CustomEvent("whisper:volcurve", { detail: { conv } }));
+  setVol(conv(volume));
+  paintVolCurve();
+}
+function paintVolCurve() {
+  document.querySelectorAll("#vcSeg .chip").forEach((c) => {
+    const on = c.dataset.v === volCurve();
+    c.classList.toggle("active", on); c.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+document.querySelectorAll("#vcSeg .chip").forEach((c) => { c.type = "button"; c.onclick = () => setVolCurve(c.dataset.v); });
+paintVolCurve();
 $("#volBtn").onclick = () => { if (knob.moved) { knob.moved = false; return; } if (volume > 0) { lastVol = volume; try { localStorage.setItem("ym_lastvol", String(lastVol)); } catch {} setVol(0); } else setVol(lastVol || 0.5); };
 // Громкость ручкой (тема с controls.volume = "knob"): тянуть вверх/вправо — громче, вниз/влево — тише;
 // короткий щелчок без движения — как раньше, выключить/вернуть звук. Стрелки — по 5 %.
@@ -94,4 +115,4 @@ function rangeGrab(el) {
   });
 }
 
-export { setVol, rangeGrab };
+export { setVol, setVolCurve, rangeGrab };
