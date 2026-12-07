@@ -19,7 +19,7 @@ const t = (s) => window.i18n?.t?.(s) ?? s;      // подписи, которы�
 let wrap = null, inp, list, hint, out, items = [], shown = [], sel = 0, found = [], findSeq = 0, findTimer = 0, lastFound = "";
 
 // ---------- что можно найти ----------
-const PAGES = [["wave", "Моя волна"], ["likes", "Лайки"], ["statsBtn", "Статистика"], ["studioBtn", "Студия"],
+const PAGES = [["wave", "Моя волна"], ["likes", "Лайки"], ["statsBtn", "Статистика"], ["radarBtn", "Радар новинок"], ["studioBtn", "Студия"],
   ["friendsBtn", "Друзья"], ["settingsBtn", "Настройки"], ["profile", "Профиль"]];
 // i18n-off — слова, по которым ещё находится пункт; на экран не выводятся
 const SEEK = {

@@ -1,0 +1,82 @@
+/* Мозаика (app/mosaic.js): плитки из обложек разного размера — поиск и «Радар новинок» в виде «Мозаика».
+   Столбцы (--mcols) и размер клетки (--mcell) считает mosaic.js по ширине сетки, размер плитки — span у самой плитки */
+.mosaic {
+  --mcols: 6; --mcell: 112px;
+  display: grid; grid-template-columns: repeat(var(--mcols), minmax(0, 1fr)); grid-auto-rows: var(--mcell);
+  grid-auto-flow: row dense; gap: 10px;
+}
+.mtile {
+  position: relative; overflow: hidden; border-radius: 12px; cursor: pointer; min-width: 0;
+  background: rgba(255,255,255,.06); outline: none;
+  box-shadow: 0 2px 10px rgba(0,0,0,.25);
+}
+.mtile > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+:root[data-anim="on"] .mtile > img { transition: transform .3s; }
+:root[data-anim="on"] .mtile:hover > img { transform: scale(1.05); }
+.mtile:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.mtile.playing { box-shadow: 0 0 0 2px var(--accent), 0 0 var(--glow, 8px) color-mix(in srgb, var(--glow-c, var(--accent)) 60%, transparent); }
+
+/* подпись и «играть» — при наведении (и у фокуса с клавиатуры) */
+.mtov {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 8px; padding: 10px;
+  background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.82));
+  opacity: 0; transition: opacity .15s;
+}
+.mtile:hover .mtov, .mtile:focus-visible .mtov, .mtile:focus-within .mtov, .mtile.playing .mtov { opacity: 1; }
+/* играет: подпись и кнопка (пауза) видны всегда; на паузе обложка чуть приглушена */
+.mtile.playing .mtov { background: linear-gradient(180deg, transparent 25%, rgba(0,0,0,.85)); }
+.mtile.playing .mttx b { color: var(--accent); }
+.mtile.playing.paused > img { filter: saturate(.7) brightness(.85); }
+.mttx { flex: 1; min-width: 0; display: flex; flex-direction: column; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.mttx small { font-size: 10px; text-transform: uppercase; letter-spacing: .07em; opacity: .8; }
+.mttx b, .mttx span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mttx b { font-size: 13px; }
+.mttx span { font-size: 12px; opacity: .8; }
+.mtile.first .mttx b { font-size: 18px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mtile.first .mttx span { font-size: 13px; }
+.mplay {
+  flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--btn-fill, var(--accent)); color: var(--on-accent, #0b0618); box-shadow: 0 3px 10px rgba(0,0,0,.5);
+}
+.mplay svg { width: 20px; height: 20px; }
+.mtile.first .mplay { width: 46px; height: 46px; }
+.mtile.first .mplay svg { width: 24px; height: 24px; }
+.mbadge {
+  position: absolute; left: 8px; top: 8px; z-index: 1; padding: 3px 8px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 700;
+  background: var(--accent2); color: var(--on-accent, #fff); box-shadow: 0 2px 8px rgba(0,0,0,.45); pointer-events: none;
+}
+
+/* «Моя волна по жанру»: обложки нет — градиент стиля, волна и название крупно; подпись видна всегда */
+.mtile.mwave { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+.mwavebg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; color: var(--on-accent, #fff); padding: 12px; text-align: center; }
+.mwavebg svg { width: 42%; max-width: 96px; height: auto; opacity: .9; }
+:root[data-anim="on"] .mtile.mwave:hover .mwavebg svg { animation: mwaveBeat .9s steps(12) infinite; }
+@keyframes mwaveBeat { 50% { transform: scaleY(.8); } }
+.mwavebg b { font-family: var(--font-display, inherit); font-size: clamp(16px, calc(var(--mcell) * .2), 30px); line-height: 1.1; }
+.mtile.mwave .mtov { opacity: 1; background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.45)); }
+.mtile.mwave .mttx b { display: none; }
+
+/* встроенные стили с прямыми углами */
+:root:is([data-base="royal"], [data-base="steam"]) :is(.mtile, .mbadge) { border-radius: 2px; }
+
+/* поиск: мозаика — одна строка списка (#list li.mosli) без своего фона и отступов строки */
+.list li.mosli { content-visibility: visible !important; contain: none !important; overflow-anchor: auto; display: block; padding: 0; background: none !important; border: 0; box-shadow: none; cursor: default; }
+.list li.mosli:hover { background: none !important; transform: none !important; box-shadow: none !important; }
+/* «Радар новинок» в мозаике: секция — заголовок и сетка */
+.rdsec .mosaic { margin-top: 2px; }
+
+/* настройка в «Расположении»: узор — только когда выбрана мозаика. Стиль со своей раскладкой ("layout": "fixed")
+   прячет строки «Расположения» (09e-themes.css), а вид результатов от раскладки не зависит — его строки остаются */
+#layoutCard.lylock .lyrow.lyfree { display: flex; }
+#layoutCard #mosShapeRow[hidden] { display: none !important; }
+
+/* поиск в виде списка: «Моя волна по жанру» — карточка над лучшим результатом (search.js → renderGenreBest) */
+.list li.best.genrebest + li.best { margin-top: 2px; }
+.best .gbico {
+  flex: none; width: 88px; height: 88px; display: grid; place-items: center; border-radius: 14px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2)); color: var(--on-accent, #fff);
+}
+.best .gbico svg { width: 40px; height: 40px; }
+:root[data-anim="on"] .list li.genrebest:hover .gbico svg { animation: mwaveBeat .9s steps(12) infinite; }
+:root:is([data-base="royal"], [data-base="steam"]) .best .gbico { border-radius: 2px; }
+@media (max-width: 760px) { .best .gbico { width: 64px; height: 64px; } }

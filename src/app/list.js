@@ -111,7 +111,12 @@ function listRow(t, i, opts, arr) {
     fillArtists(li.querySelector(".a"), t);
     // opts.play — своё «играть» у списка (поиск: один трек, дальше Моя волна по нему)
     li.onclick = opts.play ? () => opts.play(t, i, arr)
-      : () => { wave.on = false; queue = arr; playCtx = opts.ctx || "other"; playAlbum = opts.album || null; play(i); };
+      : () => {
+        wave.on = false; queue = arr; playCtx = opts.ctx || "other"; playAlbum = opts.album || null;
+        window.playArtist = opts.artist || null;          // треки артиста: перемешивание догружает остальные (artist.js)
+        play(i);
+        if (playCtx === "artist" && shuffle) window.artistFillQueue?.();
+      };
     const hb = li.querySelector(".likebtn"), mb = li.querySelector(".morebtn");
     hb.onclick = (e) => { e.stopPropagation(); toggleLike(t); };
     mb.onclick = (e) => { e.stopPropagation(); openTrackMenu(t, mb, opts.menuCtx ? opts.menuCtx(i) : null); };

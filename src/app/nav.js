@@ -61,6 +61,7 @@ function resetView() {
   $("#more").hidden = true; $("#status").textContent = "";
   $("#chips").hidden = true; $("#lkFind").hidden = true; $("#lastAlbum").hidden = true; $("#similar").hidden = true;
   $("#wavePage").hidden = true; $("#settingsPage").hidden = true; $("#statsPage").hidden = true; $("#studioPage").hidden = true;
+  $("#radarPage").hidden = true;
   document.querySelectorAll(".main > .kitpage").forEach((s) => { s.hidden = true; });     // страницы общих модулей (kit.page)
   $("#plPage").hidden = true; $("#plBar").hidden = true; $("#plRecs").hidden = true; $("#plCreateBtn").hidden = true;
   curPl = null; recArr.length = 0; $("#plRecList").innerHTML = "";
@@ -171,13 +172,15 @@ window.__TAURI__.event?.listen("tray-ctl", (e) => {
   } else if (e.payload === "like") { if (queue[current]) toggleLike(queue[current]); }
 });
 
-function navigate(fn) { if (view) hist.push(view); view = fn; fn(); }
-function goTop(fn) { hist.length = 0; view = fn; fn(); }
+// window.navMove(kind) — на телефоне анимация перехода (mobile/motion.js): зовётся до страницы, возвращает «после»
+const moving = (kind, fn) => { const done = window.navMove?.(kind); fn(); done?.(); };
+function navigate(fn) { if (view) hist.push(view); view = fn; moving("fwd", fn); }
+function goTop(fn) { hist.length = 0; view = fn; moving("top", fn); }
 $("#likes").onclick = () => { likesQuery = ""; goTop(showLikes); };
 $("#wave").onclick = () => goTop(showWave);
 $("#settingsBtn").onclick = () => goTop(showSettings);
 $("#statsBtn").onclick = () => goTop(showStats);
-$("#back").onclick = () => { const p = hist.pop(); if (p) { view = p; p(); } else goTop(showLikes); };
+$("#back").onclick = () => { const p = hist.pop(); if (p) { view = p; moving("back", p); } else goTop(showLikes); };
 
 // «Лайки», поиск по ним, снимок и офлайн-вид — pages/likes.js
 // страница «Статистика» и помощники форматов — pages/stats.js

@@ -5,23 +5,22 @@ const root = document.documentElement;
 const opened = () => window.mobileOpened?.();
 
 // ---------- нижняя панель: четыре раздела с подписями ----------
-// Волна, Коллекция (лайки, плейлисты, авторы), Настройки, Профиль. Друзья — часть Whisper Archive (интеграции),
-// поэтому они в профиле, рядом с архивом и пультом; статистика и студия — тоже оттуда.
-let setFromProfile = false;     // настройки открыли из профиля (раздел или поиск) — «Назад» вернёт в профиль
+// Волна, Коллекция (лайки, плейлисты, авторы), Радар новинок, Профиль. Настройки, друзья (часть Whisper Archive),
+// пульт, статистика и студия — в профиле.
+const setFromProfile = true;    // настройки открываются только из профиля — «Назад» из них всегда в профиль
 function navBar() {
   const lk = document.getElementById("likes");
   if (lk) lk.textContent = "Коллекция";
-  const sb = document.getElementById("settingsBtn");
-  if (sb) {
-    sb.textContent = "Настройки";
-    sb.addEventListener("click", () => { setFromProfile = false; }, true);
-  }
-  // статистика, студия, пульт, друзья — части профиля: пока открыты они, подсвечен «Профиль»
+  // в панели подпись короче; меняем только текст — точку «есть новое» (pages/radar.js, .rddot) не трогаем
+  const rb = document.getElementById("radarBtn");
+  const rt = rb && [...rb.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+  if (rt) rt.textContent = "Радар";
+  // статистика, студия, пульт, друзья, настройки — части профиля: пока открыты они, подсвечен «Профиль»
   const main = document.querySelector(".app > .main"), pr = document.getElementById("profile");
   if (!main || !pr) return;
   const mark = () => {
     const p = main.dataset.page;
-    root.classList.toggle("m-inprofile", ["statsBtn", "studioBtn", "remoteBtn", "friendsBtn", "mprofile"].includes(p));
+    root.classList.toggle("m-inprofile", ["statsBtn", "settingsBtn", "studioBtn", "remoteBtn", "friendsBtn", "mprofile"].includes(p));
   };
   new MutationObserver(mark).observe(main, { attributes: true, attributeFilter: ["data-page"] });
   mark();
@@ -69,7 +68,6 @@ function row(icon, title, sub, fn, danger) {
 }
 function openSettings(tab, find) {
   document.getElementById("settingsBtn")?.click();
-  setFromProfile = true;
   requestAnimationFrame(() => {
     if (tab) document.querySelector(`#setTabs .chip[data-tab="${tab}"]`)?.click();
     if (find != null) { const f = document.getElementById("setFind"); if (f) { f.value = find; f.dispatchEvent(new Event("input", { bubbles: true })); } }
@@ -132,7 +130,17 @@ function buildProfile(main) {
   const ver = el("p", "mpver");
   ver.setAttribute("data-noi18n", "");
   window.__TAURI__?.app?.getVersion?.().then((v) => { ver.textContent = `Whisper ${v}`; }).catch(() => {});
-  sec.append(hero, tiles, h, find, sets, out, ver);
+  // под версией — «Проверить обновления»: карточка «Обновления» во вкладке «Данные» и сразу проверка
+  const chk = el("button", "mpupd", "Проверить обновления"); chk.type = "button";
+  chk.onclick = () => {
+    openSettings("data");
+    setTimeout(() => {
+      const c = document.getElementById("updCheck");
+      c?.closest(".card")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (c && !c.disabled) c.click();
+    }, 150);
+  };
+  sec.append(hero, tiles, h, find, sets, out, ver, chk);
   main.append(sec);
   return sec;
 }
@@ -230,41 +238,10 @@ function rowTap() {
   }, true);
 }
 
-// Свайп влево-вправо по странице — соседний раздел нижней панели (Волна ↔ Коллекция ↔ Друзья ↔ Профиль).
-// Не мешаем тому, что листается вбок само (ленты вкладок, ползунки, поля ввода), окнам и плееру на весь экран.
-function swipes() {
-  const ORDER = ["wave", "likes", "settingsBtn", "profile"];
-  const main = document.querySelector(".app > .main");
-  if (!main) return;
-  let s = null;
-  const sideways = (el) => {
-    for (let n = el; n && n !== main; n = n.parentElement) {
-      if (n.matches?.("input, textarea, select, [contenteditable], .chips, .lyseg, .plbar, .settabs, .eqpresets, .stations")) return true;
-      if (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
-    }
-    return false;
-  };
-  main.addEventListener("touchstart", (e) => {
-    const t = e.touches[0];
-    s = e.touches.length === 1 && !sideways(e.target) && !opened() ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
-  }, { passive: true });
-  main.addEventListener("touchend", (e) => {
-    if (!s) return;
-    const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y, dt = Date.now() - s.at;
-    s = null;
-    if (dt > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-    let cur = ORDER.findIndex((id) => document.getElementById(id)?.classList.contains("active"));
-    if (cur < 0 && root.classList.contains("m-inprofile")) cur = ORDER.indexOf("profile");   // настройки, статистика
-    if (cur < 0) return;                           // открыт не раздел, а страница внутри (альбом, артист) — свайпом не уходим
-    const next = ORDER[cur + (dx < 0 ? 1 : -1)];
-    if (next) document.getElementById(next)?.click();
-  }, { passive: true });
-}
-
 // «Назад» телефона (mobile/mobile.js) из пульта, друзей и открытых из профиля настроек возвращает в профиль
 if (window.isMobile) {
   window.mobileProfile = openProfile; window.mobileSetFromProfile = () => setFromProfile;
   window.mobileProfileRefresh = () => fillHero(true);         // потянуть профиль вниз (mobile/pull.js)
 }
 
-export { navBar, profilePage, openProfile, wavePage, toastSpot, rowTap, swipes, el };
+export { navBar, profilePage, openProfile, wavePage, toastSpot, rowTap, el };

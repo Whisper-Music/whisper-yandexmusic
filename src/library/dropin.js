@@ -206,7 +206,10 @@ import { isLiked, toggleLike } from "../player/like.js";
       const where = el("div", "dropwhere");
       const opt = (title) => { const b = el("button", "dropopt"); b.type = "button"; const sm = el("small"); b.append(el("b", "", title), sm); b._note = sm; return b; };
       const optLike = opt("В «Лайки»"), optLocal = opt("Просто сохранить"), optArch = opt("В Whisper Archive");
-      optArch._note.textContent = "В свой альбом или в новый — слушать с любого устройства и делиться";
+      // трек по ссылке (yt-dlp, linkadd.js) остаётся и на этом устройстве — в «Лайки» → «Скачанные»
+      const viaLink = typeof f.link === "string" && !!f.link;
+      optArch._note.textContent = viaLink ? "В свой альбом или в новый, а копия — в «Скачанных» на этом устройстве"
+        : "В свой альбом или в новый — слушать с любого устройства и делиться";
       where.append(optLike, optLocal, optArch);
       let dest = "like";
       const archBox = el("div", "droparch");
@@ -253,7 +256,7 @@ import { isLiked, toggleLike } from "../player/like.js";
         optLocal._note.textContent = picked
           ? (all ? `Вместо «${pt}» будет играть твой файл, без лайка. На всех устройствах — через Whisper Archive`
             : `Вместо «${pt}» будет играть твой файл, без лайка. Только на этом компьютере`)
-          : "Только в «Моих версиях» студии, без лайка";
+          : "В «Скачанных» и в «Моих версиях» студии, без лайка";
         likeRow.hidden = !picked;
         if (picked) likeTx.textContent = `Лайкнуть «${pt}»`;
         archBox.hidden = dest !== "archive";
@@ -301,7 +304,8 @@ import { isLiked, toggleLike } from "../player/like.js";
         e.preventDefault();
         yes.disabled = true; errp.textContent = "";
         try {
-          if (dest === "archive") await toArchive(); else await toLocal(dest === "like");
+          if (dest === "archive") { if (viaLink) await toLocal(false); await toArchive(); }
+          else await toLocal(dest === "like");
           done(true);
         } catch (er) { errp.textContent = err(er); yes.disabled = false; }
       };
@@ -326,7 +330,7 @@ import { isLiked, toggleLike } from "../player/like.js";
         } else {
           const play = { label: "Слушать", fn: () => window.studioPlay?.(it.id) };
           const here = window.libsyncActive?.() ? `«${it.title}» — в «Лайках»` : `«${it.title}» — в «Лайках», только на этом компьютере`;
-          toast(like ? here : `«${it.title}» сохранён в «Моих версиях» студии`, 4500, { kind: "ok", action: play });
+          toast(like ? here : `«${it.title}» сохранён в «Скачанных»`, 4500, { kind: "ok", action: play });
         }
       }
       async function toArchive() {

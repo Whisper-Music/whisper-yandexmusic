@@ -1,7 +1,7 @@
 // Просмотр картинки на весь окно: щелчок по аватарке артиста или обложке альбома (плейлиста) в шапке страницы.
 // Сначала показывается уже загруженная картинка из шапки, затем она заменяется большой (1000×1000) с сервера Яндекса.
 // Закрыть: щелчок в любом месте, Esc, Пробел или Enter.
-import { COVER_W } from "../app/base.js";
+import { isCoverStub } from "../app/base.js";
 (() => {
   const head = document.getElementById("headImg");
   if (!head) return;
@@ -30,7 +30,7 @@ import { COVER_W } from "../app/base.js";
   }
   function open() {
     const src = head.currentSrc || head.src;
-    if (!src || head.hidden || (typeof COVER_W !== "undefined" && head.getAttribute("src") === COVER_W)) return;      // заглушка «W» — смотреть нечего
+    if (!src || head.hidden || isCoverStub(head.getAttribute("src") || "")) return;      // заглушка «W» — смотреть нечего
     show(src, { square: head.classList.contains("sq"), from: head });
   }
   // любая картинка (обложка в развёрнутом плеере — main.js): src — что уже показано, square — без круга

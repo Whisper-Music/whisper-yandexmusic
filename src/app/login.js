@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", () => { domReady = true; });
 function startPage() {
   let p = "wave";
   try { p = localStorage.getItem("ym_start") || "wave"; if (p === "last") p = localStorage.getItem("ym_start_last") || "wave"; } catch {}
-  const id = { likes: "likes", stats: "statsBtn", studio: "studioBtn", friends: "friendsBtn" }[p];
+  const id = { likes: "likes", stats: "statsBtn", radar: "radarBtn", studio: "studioBtn", friends: "friendsBtn" }[p];
   if (!id) return goTop(showWave);
   const go = () => {
     const b = $("#" + id);

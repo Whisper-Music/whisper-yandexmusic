@@ -2,11 +2,11 @@
 // снимок в IndexedDB (likes:v1) для мгновенного открытия, кэш страниц (pagecache.js), офлайн-вид из скачанного.
 // ES-модуль, подключён ПЕРЕД app/main.js. При загрузке только объявляет своё и вешает обработчики (свой $);
 // likes, likesTab, ym, renderList… из main.js — по имени внутри функций. Наружу — через window в конце.
-import { invoke, isNetErr, lsJSON, ym } from "../app/base.js";
+import { ICON, invoke, isNetErr, lsJSON, ym } from "../app/base.js";
 import { cover, renderArtists, renderList } from "../app/list.js";
 import { renderTabs, resetView, setActive, setChips, setHead } from "../app/nav.js";
 import { setOffline, suspectOffline } from "../app/offline.js";
-import { backfillMeta, dlSetup, paintDlAll } from "../library/downloads.js";
+import { backfillMeta, deleteDownload, dlSetup, paintDlAll } from "../library/downloads.js";
 import { IDB } from "../look/bg.js";
 import { artistCache } from "./artist.js";
 import { loadDislikedArtists, loadLikedArtists } from "./artistprefs.js";
@@ -16,15 +16,16 @@ const $ = (s) => document.querySelector(s);
 async function showLikes(tab = likesTab) {
   const my = ++nav;
   // «Не рекомендуются» — только когда такие авторы есть (или эта вкладка уже открыта: последнего вернули)
-  likesTab = ["playlists", "artists", "banned"].includes(tab) ? tab : "likes";
+  likesTab = ["saved", "playlists", "artists", "banned"].includes(tab) ? tab : "likes";
   setHead({ title: "Лайки" }); setActive("likes"); renderTabs("likes"); resetView();
   $("#search").value = "";
-  const chips = [["likes", "♥ Лайки"], ["artists", "★ Авторы"], ["playlists", "≡ Мои плейлисты"]];
+  const chips = [["likes", "♥ Лайки"], ["saved", "⤓ Скачанные"], ["artists", "★ Авторы"], ["playlists", "≡ Мои плейлисты"]];
   if (dislikedArtists.size || likesTab === "banned") chips.push(["banned", "⊘ Не рекомендуются"]);
   setChips(chips, likesTab, (t) => { if (t !== likesTab) { view = () => showLikes(t); view(); } });
   if (likesTab === "playlists") return showMyPlaylists(my);
   if (likesTab === "artists") return showLikedArtists(my);
   if (likesTab === "banned") return showBannedArtists(my);
+  if (likesTab === "saved") return showSaved(my);
   lkFindShow();
   if (offline) return showOfflineLikes(my);           // офлайн — только скачанные
   dlSetup({ key: "likes", label: "⤓ Скачать лайки", tracks: () => (likes.done ? likes.tracks : null), all: () => loadAllLikes(() => {}, () => false) });
@@ -82,6 +83,63 @@ async function showLikedArtists(my) {
     $("#status").textContent = had ? "" : isNetErr(e) ? "Нет связи — список авторов не загрузился" : "Ошибка: " + e.message;
   }
 }
+
+// «Лайки» → «Скачанные»: всё, что лежит на этом устройстве, — скачанные треки Яндекса (downloaded_tracks) и свои треки
+// студии (studio.js → studioAll: по ссылке через yt-dlp, свои файлы, обрезки, замены) — с лайком и без, новые сверху.
+// У строки — откуда трек и «Удалить с устройства»: скачанный — deleteDownload, свой — studioRemove (окно подтверждения).
+// Работает и без сети. Изменилось в студии — studio.js зовёт window.savedChanged.
+const SAVED_SITE = { youtube: "YouTube", soundcloud: "SoundCloud", "vk-video": "ВК" };
+let savedInfo = new Map();
+const savedOpen = () => document.querySelector(".main").dataset.page === "likes" && likesTab === "saved" && !$("#list").hidden;
+async function savedRows() {
+  let items = [];
+  try { items = await invoke("downloaded_tracks"); } catch {}
+  got.clear(); for (const it of items) got.add(String(it.id));
+  const rows = items.map((it) => ({ t: offlineTrack(it), at: (it.ts || 0) * 1000, kind: "dl" }));
+  for (const s of window.studioAll?.() || []) rows.push({ t: s.raw, at: s.at, kind: s.origin, site: s.site, ext: s.ext });
+  return rows.sort((a, b) => b.at - a.at);
+}
+function savedTag(r) {
+  if (r.kind === "dl") return "Скачан";
+  if (r.site) return SAVED_SITE[r.site] || "По ссылке";
+  return r.kind === "replace" ? "Своя замена" : r.kind === "import" ? "Свой файл" : "Обрезка";
+}
+function savedExtra(t) {
+  const r = savedInfo.get(String(t.id)) || {};
+  const w = document.createElement("span"); w.className = "svx";
+  const tag = document.createElement("span"); tag.className = "svtag"; tag.textContent = savedTag(r);
+  if (r.ext && r.kind !== "dl") tag.title = String(r.ext).toUpperCase();
+  const del = document.createElement("button"); del.type = "button"; del.className = "svdel";
+  del.title = "Удалить с устройства"; del.setAttribute("aria-label", del.title); del.innerHTML = ICON.remove;
+  del.onclick = async (e) => {
+    e.stopPropagation();
+    del.disabled = true;
+    try {
+      if (r.kind === "dl") { await deleteDownload(t); if (!got.has(String(t.id))) paintSaved(); }
+      else if (await window.studioRemove?.(t.id)) paintSaved();
+    } finally { del.disabled = false; }
+  };
+  w.append(tag, del);
+  return w;
+}
+// перерисовка с сохранением прокрутки
+async function paintSaved(my = nav) {
+  const rows = await savedRows();
+  if (my !== nav || !savedOpen()) return;
+  savedInfo = new Map(rows.map((r) => [String(r.t.id), r]));
+  const main = document.querySelector(".main"), top = main.scrollTop;
+  renderList(rows.map((r) => r.t), false, { ctx: "saved", extra: savedExtra }, keepScrollRows(main));
+  main.scrollTop = top;
+  const n = rows.length;
+  $("#status").textContent = n ? "" : "Здесь будут скачанные треки и всё, что добавлено с компьютера или по ссылке";
+}
+async function showSaved(my) {
+  dlCur = null; paintDlAll();
+  $("#status").textContent = "Загрузка…";
+  await paintSaved(my);
+}
+let savedTimer = 0;
+window.savedChanged = () => { clearTimeout(savedTimer); savedTimer = setTimeout(() => { if (savedOpen()) paintSaved(); }, 150); };
 
 // «Лайки» → «Не рекомендуются»: авторы, которых волна пропускает. Вернуть — на странице автора («⊘ Не рекомендуется»).
 async function showBannedArtists(my) {

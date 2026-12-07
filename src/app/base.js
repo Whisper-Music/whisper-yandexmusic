@@ -146,14 +146,16 @@ function mkImg(src, cls) {
   im.src = src || COVER_W;
   return im;
 }
-// Заглушка «W» для обложек: нет адреса обложки, нет сети или сервер не отдал картинку.
-// Ловим ошибки всех картинок на странице (событие error не всплывает — слушаем на этапе перехвата).
-const COVER_W = "assets/cover-w.svg";
+// Заглушка обложки — белый знак приложения на тёмном (assets/cover-w.jpg): у трека нет своей обложки (свой файл, по
+// ссылке, из архива), обложка не загрузилась (нет сети, сервер не отдал) или ещё грузится. COVER_OFF — то же самое,
+// отдельное имя для мест «не загрузилась». Ловим ошибки всех картинок на странице (error не всплывает — на перехвате).
+const COVER_W = "assets/cover-w.jpg", COVER_OFF = COVER_W;
+const isCoverStub = (src) => src === COVER_W || src === COVER_OFF;
 document.addEventListener("error", (e) => {
   const im = e.target;
   if (!(im instanceof HTMLImageElement) || im.closest("#settingsPage")) return;
-  if ((im.getAttribute("src") || "") === COVER_W) return;          // сама заглушка не загрузилась — не зацикливаемся
-  im.src = COVER_W;
+  if (isCoverStub(im.getAttribute("src") || "")) return;          // сама заглушка не загрузилась — не зацикливаемся
+  im.src = COVER_OFF;
 }, true);
 // Сменить обложку в плеере. Браузер, пока новая картинка грузится, показывает старую — без сети (или при медленной)
 // это несколько секунд обложки прошлого трека под названием нового. Поэтому новая ставится, когда загрузится,
@@ -163,14 +165,14 @@ function setCover(img, src) {
   src = src || COVER_W;
   coverWant.set(img, src);
   if (img.getAttribute("src") === src) return;
-  if (src === COVER_W || /^(data|blob):/.test(src)) { img.src = src; return; }
+  if (isCoverStub(src) || /^(data|blob):/.test(src)) { img.src = src; return; }
   const pre = new Image();
   pre.src = src;
   if (pre.complete && pre.naturalWidth) { img.src = src; return; }
   const mine = () => coverWant.get(img) === src;
-  const t = setTimeout(() => { if (mine()) img.src = COVER_W; }, 300);
+  const t = setTimeout(() => { if (mine()) img.src = COVER_OFF; }, 300);
   pre.onload = () => { clearTimeout(t); if (mine()) img.src = src; };
-  pre.onerror = () => { clearTimeout(t); if (mine()) img.src = COVER_W; };
+  pre.onerror = () => { clearTimeout(t); if (mine()) img.src = COVER_OFF; };
 }
 
 // Офлайн-режим: нет интернета или сервера Яндекс Музыки не отвечают (5xx) — показываем скачанное.
@@ -221,7 +223,7 @@ function onAccent(a, b) {
   return { color: useDark ? DARK : "#ffffff", shadow };
 }
 
-export { invoke, $, wReport, OAUTH_URL, MOZ_RANGE, mozRange, DynCss, ICON, svgp, fmtTime, hostTrusted, safeUrl, lsJSON, mkImg, COVER_W, setCover,
+export { invoke, $, wReport, OAUTH_URL, MOZ_RANGE, mozRange, DynCss, ICON, svgp, fmtTime, hostTrusted, safeUrl, lsJSON, mkImg, COVER_W, COVER_OFF, isCoverStub, setCover,
   isNetErr, ym, fill, setText, fillAll, hexRgb, relLum, btnHi, onAccent };
 // обычные скрипты (layout.js, ядро Whisper, boot.js…) и обращения window.X — берут это из window
 Object.assign(window, { invoke, fmtTime });

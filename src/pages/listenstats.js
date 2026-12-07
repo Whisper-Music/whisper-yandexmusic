@@ -17,7 +17,8 @@ import { play } from "../player/core.js";
 (() => {
   const KEY = "lstats:v1", ON_KEY = "ym_lstats_on", KEEP_DAYS = 400;
   let on = false;
-  try { on = localStorage.getItem(ON_KEY) === "1"; } catch {}
+  // по умолчанию включено (на ней же «Радар новинок» — pages/radar.js); выключил сам — "0"
+  try { on = localStorage.getItem(ON_KEY) !== "0"; } catch {}
   let db = { v: 1, days: {}, tracks: {}, artists: {} };
   let ready = false, dirty = false;
   let sess = null;                 // { id, ms, counted, lastPos }
@@ -633,6 +634,7 @@ import { play } from "../player/core.js";
       try { localStorage.setItem(ON_KEY, on ? "1" : "0"); } catch {}
       if (on && !ready) load();
       if (!on) save();
+      document.dispatchEvent(new CustomEvent("whisper:lstats", { detail: on }));      // радар новинок меняет источник
     };
   }
   // кнопка «Статистика» в боковой панели (Настройки → Интерфейс → «Панели»); записывать можно и без неё

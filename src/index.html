@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="look/styles/09g-player-extras.css" />
   <link rel="stylesheet" href="look/styles/09h-dynbg.css" />
   <link rel="stylesheet" href="look/styles/09i-misc.css" />
+  <link rel="stylesheet" href="look/styles/09j-saved.css" />
   <link rel="stylesheet" href="look/styles/10-listenstats.css" />
   <link rel="stylesheet" href="look/styles/11-extras.css" />
   <!-- оформление «Слушать вместе» (core/together.js) — сразу после общего: перекрывает его правила плеера и меню -->
@@ -137,6 +138,12 @@
   <link rel="stylesheet" href="core/remote.css" />
   <script src="core/remote.js" defer></script>
   <script type="module" src="pages/listenstats.js"></script>
+  <!-- «Радар новинок»: релизы любимых авторов (по статистике) или популярные новинки, уведомление при запуске -->
+  <link rel="stylesheet" href="pages/radar.css" />
+  <!-- мозаика: другой вид поиска и радара (Интерфейс → Расположение → «Поиск и новинки»); её импортируют search.js и radar.js -->
+  <link rel="stylesheet" href="app/mosaic.css" />
+  <script type="module" src="app/mosaic.js"></script>
+  <script type="module" src="pages/radar.js"></script>
   <script type="module" src="player/plays.js"></script>
   <!-- кэш приложения: популярные нескачанные треки и проигранное из текущего плейлиста (cache.rs) -->
   <link rel="stylesheet" href="player/cache.css" />
@@ -261,6 +268,7 @@
       <button class="nav" id="wave">Моя волна</button>
       <button class="nav active" id="likes">Лайки</button>
       <button class="nav" id="statsBtn">Статистика</button>
+      <button class="nav" id="radarBtn">Радар новинок</button>
       <button class="nav" id="settingsBtn">Настройки</button>
       <button class="nav" id="studioBtn">Студия</button>
       <button class="nav" id="friendsBtn">Друзья</button>
@@ -418,6 +426,11 @@
         <div id="lsBody" class="lsbody" hidden></div>
         <p id="stNote" class="status"></p>
       </section>
+      <!-- «Радар новинок» (pages/radar.js): релизы авторов из статистики прослушиваний или популярные новинки Яндекса -->
+      <section id="radarPage" class="radar" hidden>
+        <div id="rdBody" class="rdbody"></div>
+        <p id="rdNote" class="status"></p>
+      </section>
       <section id="settingsPage" class="settings" data-tab="look" hidden>
         <!-- шапка настроек: поиск и вкладки (setpage.js — поиск, Ctrl+F, вкладки сверху или слева) -->
         <div class="settop" id="setTop">
@@ -514,6 +527,9 @@
           <div class="lyrow"><span>Боковая панель</span><div class="lyseg" data-k="side"><button class="chip" data-v="left">Слева</button><button class="chip" data-v="right" title="Закреплённые альбомы и артисты тоже переедут вправо">Справа</button></div></div>
           <div class="lyrow"><span>Время трека</span><div class="lyseg" data-k="time"><button class="chip" data-v="always">Всегда</button><button class="chip" data-v="hover" title="Время появляется при наведении на линию воспроизведения">При наведении</button></div></div>
           <div class="lyrow"><span>Закреплённые</span><div class="lyseg" data-k="pins"><button class="chip" data-v="top" title="Закладками над панелями">Сверху</button><button class="chip" data-v="side" title="Колонкой с обложками у боковой панели — как папки в Telegram">Сбоку</button></div></div>
+          <!-- вид результатов поиска и «Радара новинок» (app/mosaic.js, localStorage ym_mosaic) -->
+          <div class="lyrow lyfree"><span>Поиск и новинки</span><div class="lyseg" id="mosView"><button class="chip" data-v="list" title="Строками, как раньше">Список</button><button class="chip" data-v="mosaic" title="Обложки плитками разного размера. Лучшее совпадение — крупно в левом верхнем углу, дальше по порядку слева направо и сверху вниз">Мозаика</button></div></div>
+          <div class="lyrow lyfree" id="mosShapeRow"><span>Узор мозаики</span><div class="lyseg" id="mosShape"><button class="chip" data-v="accent" title="Крупная первая плитка, остальные — вперемешку">Акцент</button><button class="chip" data-v="big" title="Больше крупных обложек">Крупно</button><button class="chip" data-v="even" title="Одинаковые плитки, крупная — только первая">Ровно</button><button class="chip" data-v="random" title="Новый узор при каждом показе">Случайно</button></div></div>
           <div class="lyrow"><span>Вкладки настроек</span><div class="lyseg" id="setTabsPos"><button class="chip" data-v="top" title="Строкой над настройками">Сверху</button><button class="chip" data-v="left" title="Столбиком слева — удобно на широком окне">Слева</button></div></div>
         </div>
         <div class="card" id="stuCard" data-tab="ui">
@@ -689,8 +705,8 @@
           <p id="trayNote" class="status"></p>
         </div>
         <div class="card" id="ntCard" data-tab="app">
-          <h3>Уведомления <i class="hint" title="Свои всплывающие уведомления поверх всех окон, как в Telegram: приглашения в комнату и подмигивания. В открытом окне и так появляется подсказка внизу.">i</i></h3>
-          <label class="switch" title="Приглашения в комнату и подмигивания — карточкой в углу экрана"><input type="checkbox" id="ntOn" /><i></i><span>Показывать уведомления</span></label>
+          <h3>Уведомления <i class="hint" title="Свои всплывающие уведомления поверх всех окон, как в Telegram: приглашения в комнату, подмигивания и новинки любимых авторов. В открытом окне и так появляется подсказка внизу.">i</i></h3>
+          <label class="switch" title="Приглашения в комнату, подмигивания и новинки любимых авторов — карточкой в углу экрана"><input type="checkbox" id="ntOn" /><i></i><span>Показывать уведомления</span></label>
           <div class="dcline" id="ntMore"><span class="dcnote" id="ntSum"></span><button type="button" class="nav" id="ntSetup">Настроить…</button></div>
         </div>
         <!-- браузерная версия (webmode.js / webmode.rs): в окне — «Открыть в браузере», во вкладке — «Вернуться в приложение» -->

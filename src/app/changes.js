@@ -4,6 +4,17 @@
 // Тексты двуязычные прямо здесь, поэтому en.js их не переводит (i18n-off ниже), а окно ставит data-noi18n.
 // i18n-off — тексты на двух языках, i18n.js их не трогает
 const CHANGES = [
+  { v: "1.2.7", date: "2026-12-07",
+    ru: ["Радар новинок: свежие альбомы и синглы авторов, которых ты слушаешь чаще всего, или популярные новинки — и уведомление, когда у твоего автора что-то вышло",
+      "Мозаика: поиск и новинки можно смотреть плитками из обложек (Интерфейс → Расположение), а запрос «фонк» или «весёлое» сразу предлагает Мою волну по жанру",
+      "«Лайки» → «Скачанные»: все треки на этом устройстве — скачанные, свои и добавленные по ссылке — и кнопка «Удалить с устройства»",
+      "Телефон: разделы листаются пальцем, треки — свайпом по обложке, а звук больше не пропадает, когда меняется Bluetooth-устройство (машина, наушники)",
+      "Перемешивание на странице артиста — по всем его трекам, а не только по первым 50"],
+    en: ["Release radar: fresh albums and singles from the artists you listen to most, or popular new releases — plus a notification when your artist drops something",
+      "Mosaic: view search and new releases as cover tiles (Interface → Layout), and a query like “phonk” or “cheerful” offers My Wave by that genre right away",
+      "Likes → Downloaded: every track on this device — downloaded, your own and added by link — with a “Delete from device” button",
+      "Phone: swipe between sections and swipe the cover to switch tracks, and sound no longer drops when the Bluetooth device changes (car, headphones)",
+      "Shuffle on an artist's page now covers all of their tracks, not just the first 50"] },
   { v: "1.2.6", date: "2026-12-04",
     ru: ["Пульт: управляй приложением на компьютере с телефона — что играет, кнопки плеера, громкость и стили",
       "Громкость «по экспоненте»: ползунок звучит ровно по всей длине, тихие уровни теперь настраиваются (Звук → Вывод и качество)",

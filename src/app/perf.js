@@ -410,6 +410,26 @@
       ["поиск", async () => { const i = document.getElementById("search"); i.focus(); i.value = "Кино"; i.dispatchEvent(new Event("input")); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await wait(2500); const ok = document.querySelector(".main").dataset.page === "search" && document.querySelectorAll("#list li").length > 0; i.value = ""; i.blur(); tap("#wave", "волна"); await wait(400); return ok; }],
       ["фон", async () => { M.syncBgVideo(); const n = await new Promise((r) => { const q = M.IDB.open ? M.IDB.open() : null; Promise.resolve(q).then(() => r(true), () => r(false)); }); return n; }],
       ["статистика", async () => { M.goTop(M.showStats); await wait(3000); const ok = !document.getElementById("statsPage").hidden && (!document.getElementById("statsBody").hidden || !document.getElementById("lsBody").hidden || !!document.getElementById("stNote")?.textContent); tap("#wave", "волна"); await wait(400); return ok; }],
+      // «Радар новинок» (pages/radar.js): популярное с Яндекса (свежие, не 2023 года) и вкладка «Мои авторы» открываются
+      // (в виде «Список» — карточки .rdcard, в «Мозаике» — плитки .mtile)
+      ["радар новинок", async () => { if (!window.radar) return "нет window.radar";
+        const pop = await window.radar.data("pop", true); const n = pop.items.length;
+        const fresh = pop.items.some((a) => Date.parse(a.releaseDate) > Date.now() - 60 * 864e5);
+        window.radar.open(); await wait(3000);
+        const ok = !document.getElementById("radarPage").hidden && (document.querySelectorAll("#rdBody .rdcard, #rdBody .rdoff, #rdBody .mtile").length > 0 || !!document.getElementById("rdNote").textContent);
+        tap("#wave", "волна"); await wait(400); return n > 0 && fresh && ok ? true : JSON.stringify({ n, fresh, ok }); }],
+      // поиск «phonk»: первой идёт «Моя волна по жанру», в мозаике — первой плиткой; вид возвращается как был
+      ["поиск по жанру и мозаика", async () => { const i = document.getElementById("search"), was = localStorage.getItem("ym_mosaic");
+        const find = async (q) => { i.focus(); i.value = q; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await wait(3000); };
+        // сначала — вид «Список», какой бы ни стоял у пользователя (иначе строки «Моя волна по жанру» нет — там плитка)
+        document.querySelector('#mosView .chip[data-v="list"]')?.click(); await wait(300);
+        await find("phonk"); const listOk = !!document.querySelector("#list li.genrebest");
+        document.querySelector('#mosView .chip[data-v="mosaic"]')?.click(); await wait(3000);
+        const tiles = document.querySelectorAll("#list .mosaic .mtile"), mosOk = tiles.length > 3 && tiles[0].classList.contains("mwave");
+        if (was === null) localStorage.removeItem("ym_mosaic"); else localStorage.setItem("ym_mosaic", was);
+        document.querySelector(`#mosView .chip[data-v="${JSON.parse(was || "{}").view || "list"}"]`)?.click();
+        i.value = ""; i.blur(); tap("#wave", "волна"); await wait(400);
+        return listOk && mosOk ? true : JSON.stringify({ listOk, mosOk, tiles: tiles.length }); }],
       ["автор", async () => { const a = queue[current]?.artists?.[0]?.id; if (!a) return "нет трека"; M.navigate(() => M.showArtist(a)); await wait(3000); const ok = document.querySelectorAll("#list li").length > 0; tap("#wave", "волна"); await wait(400); return ok; }],
       ["плеер: играть и пауза", async () => { const v = volume; M.setVol(0); const was = audio && !audio.paused; if (!was) M.togglePlay(); await wait(4000); const ok = !!audio && !audio.paused; if (!was) M.togglePlay(); await wait(300); M.setVol(v); return ok && (was || audio.paused); }],
       ["лайки", async () => { M.goTop(() => M.showLikes("likes")); await wait(3000); const ok = document.querySelectorAll("#list li").length > 0; tap("#wave", "волна"); await wait(400); return ok; }],

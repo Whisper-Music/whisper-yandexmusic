@@ -73,11 +73,13 @@ async function showArtist(id, tab = "tracks") {
   if (tab === "albums") return;
 
   let page = 0;
+  // ctx «artist»: в плеере доступен случайный порядок — по всем трекам артиста (artistFillQueue ниже)
+  const opts = { ctx: "artist", artist: { id: String(id) } };
   const loadMore = async () => {
     try {
       const r = await ym("artist_tracks", { id, query: { page, "page-size": 50 } });
       if (my !== nav) return;
-      renderList(r.tracks, page > 0); page++;
+      renderList(r.tracks, page > 0, opts); page++;
       $("#more").hidden = !(r.pager && page * 50 < r.pager.total);
       $("#status").textContent = r.tracks.length || page > 1 ? "" : "Треков нет";
     } catch (e) {
@@ -86,8 +88,31 @@ async function showArtist(id, tab = "tracks") {
     }
   };
   $("#more").onclick = loadMore;
+  artistPage = { id: String(id), my, loadMore };
   loadMore();
 }
+// Перемешивание у артиста (modes.js, list.js): в очереди сначала только загруженные треки (по 50). Догружаем все —
+// страница артиста ещё открыта и очередь — её список: её же «Показать ещё» (строки дорисуются); закрыта — прямо в очередь.
+let artistPage = null, filling = null;
+window.artistFillQueue = () => (filling ||= (async () => {
+  const pa = window.playArtist;
+  if (!pa?.id || playCtx !== "artist") return;
+  try {
+    if (artistPage?.id === pa.id && artistPage.my === nav && queue === shown) {
+      for (let g = 0; g < 60 && !$("#more").hidden && artistPage.my === nav; g++) await artistPage.loadMore();
+      return;
+    }
+    const q = queue, ids = new Set(q.map((t) => String(t.id)));
+    let page = Math.floor(q.length / 50);
+    for (let g = 0; g < 60; g++) {
+      const r = await ym("artist_tracks", { id: pa.id, query: { page, "page-size": 50 } });
+      if (queue !== q || window.playArtist !== pa) return;          // уже играет другое
+      for (const t of r.tracks || []) if (!ids.has(String(t.id))) { ids.add(String(t.id)); q.push(t); }
+      page++;
+      if (!r.tracks?.length || !r.pager || page * 50 >= r.pager.total) break;
+    }
+  } catch {} finally { filling = null; }
+})());
 // офлайн: скачанные треки артиста, имя — из их описания
 async function showArtistOffline(id, my) {
   const tracks = await offlinePick((t) => (t.artists || []).some((a) => String(a.id ?? "") === String(id)));

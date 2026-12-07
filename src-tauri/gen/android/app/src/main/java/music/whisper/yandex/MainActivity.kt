@@ -4,6 +4,11 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -169,6 +174,8 @@ class MainActivity : TauriActivity() {
     MediaService.onAction = null
     netCb?.let { cb -> try { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } catch (_: Exception) {} }
     netCb = null
+    routeCb?.let { cb -> try { getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(cb) } catch (_: Exception) {} }
+    routeCb = null
     MediaService.stop(this)
     super.onDestroy()
   }
@@ -237,6 +244,28 @@ class MainActivity : TauriActivity() {
     try { cm.registerDefaultNetworkCallback(netCb!!) } catch (_: Exception) { netCb = null }
   }
 
+  /**
+   * Устройство вывода появилось или пропало (Bluetooth машины, наушники, USB) — сразу в страницу. Звук через звуковой
+   * граф WebView (визуализатор, эквалайзер, нормализация) после пропажи устройства может так и остаться привязанным
+   * к нему: трек «играет», время идёт, а звука нет, пока Bluetooth не переподключат. Страница пересоздаёт граф
+   * (player/core.js → window.whisperAudioRoute). Встроенные динамик и трубку не считаем — они есть всегда.
+   */
+  private var routeCb: AudioDeviceCallback? = null
+  private fun watchAudioRoute(wv: WebView) {
+    val am = getSystemService(AudioManager::class.java) ?: return
+    var first = true                 // при подписке Android сразу перечисляет все устройства — это не смена
+    val changed = { d: Array<out AudioDeviceInfo> ->
+      val real = d.any { it.isSink && it.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && it.type != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+      if (real) wv.post { wv.evaluateJavascript("window.whisperAudioRoute&&window.whisperAudioRoute()", null) }
+    }
+    routeCb?.let { try { am.unregisterAudioDeviceCallback(it) } catch (_: Exception) {} }
+    routeCb = object : AudioDeviceCallback() {
+      override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) { if (first) first = false else changed(d) }
+      override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) { changed(d) }
+    }
+    try { am.registerAudioDeviceCallback(routeCb, Handler(Looper.getMainLooper())) } catch (_: Exception) { routeCb = null }
+  }
+
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
     // Процесс страницы (renderer) по умолчанию теряет приоритет, когда окна не видно, — Android может его
@@ -248,10 +277,13 @@ class MainActivity : TauriActivity() {
     // странице в окне, в том числе странице входа Яндекса (худшее, что она может, — поменять текст уведомления).
     webView.addJavascriptInterface(Bridge(), "WhisperAndroid")
     watchNetwork(webView)
+    watchAudioRoute(webView)
     // Окно спрятали (свернули, погасили экран): WebView узнаёт об этом и говорит странице «не видно», а мы потом
     // возвращали «видно» (keepPageAwake) — с задержкой до 300 мс. В этот промежуток звук на полсекунды пропадал.
     // Теперь «видно» возвращается в тот же миг, в том же проходе системы, — странице и звуку не успевает стать «скрыто».
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+    // Только Android 13+: до него этот слушатель скрыт от приложений, и на Android 12 класс не загружался —
+    // приложение падало при запуске. На старых остаётся keepPageAwake.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       webView.viewTreeObserver.addOnWindowVisibilityChangeListener { vis ->
         if (vis != android.view.View.VISIBLE) {
           webView.onResume()

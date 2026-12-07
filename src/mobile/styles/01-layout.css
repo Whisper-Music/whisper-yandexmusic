@@ -56,6 +56,7 @@ html.mobile .i-stats { --ic: var(--ly-i-stats); } html.mobile .i-studio { --ic: 
 html.mobile .i-queue { --ic: var(--m-i-queue); } html.mobile .i-lyrics { --ic: var(--m-i-lyrics); } html.mobile .i-together { --ic: var(--m-i-together); }
 html.mobile .i-sleep { --ic: var(--m-i-sleep); } html.mobile .i-more { --ic: var(--m-i-more); }
 html.mobile .i-friends { --ic: var(--ly-i-friends); }
+html.mobile .i-radar { --ic: var(--ly-i-radar); }
 /* «Пульт» (core/remote.js): монитор с волной */
 html.mobile .i-remote { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='12' rx='2'/%3E%3Cpath d='M8 20h8M12 16v4M7 10c1.5-2 3-2 4.5 0s3 2 4.5 0'/%3E%3C/svg%3E"); }
 
@@ -100,7 +101,7 @@ html.mobile .side #search {
   font-size: 16px !important; /* меньше 16px — Android увеличивает страницу при вводе */
 }
 /* четыре раздела: значок и подпись, без «таблеток»; выбранный — цветом акцента */
-html.mobile .app > .side > :is(#wave, #likes, #settingsBtn, #profile) {
+html.mobile .app > .side > :is(#wave, #likes, #radarBtn, #profile) {
   display: flex !important; flex-direction: column; grid-row: 4; align-items: center; justify-content: center; gap: 3px;
   min-width: 0; height: 56px; min-height: 0; margin: 0; padding: 4px 0 6px !important;
   font-size: 11px !important; line-height: 1.1; letter-spacing: 0 !important; text-align: center; white-space: nowrap;
@@ -119,17 +120,42 @@ html.mobile body > .app::after {
   background: linear-gradient(rgba(6, 4, 12, .55), rgba(6, 4, 12, .8));
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none;
 }
-html.mobile .app > .side > .nav { position: relative; z-index: 1; }
+html.mobile .app > .side > .nav { position: relative; z-index: 2; transition: color .25s; }
+/* выбранный раздел: значок крупнее и ярче, а когда раздел становится выбранным — коротко «подпрыгивает» */
+html.mobile .app > .side > .nav::before { opacity: .78; transition: transform .25s, opacity .25s; }
+html.mobile .app > .side > .nav.active::before, html.mobile.m-inprofile .app > .side > #profile::before { opacity: 1; transform: scale(1.1); }
+html.mobile:not([data-anim="off"]) .app > .side > .nav.active::before,
+html.mobile.m-inprofile:not([data-anim="off"]) .app > .side > #profile::before { animation: mnavPop .42s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes mnavPop { 0% { transform: scale(.82); } 55% { transform: scale(1.22); } 100% { transform: scale(1.1); } }
+/* «капля» под значком выбранного раздела (mobile/navpill.js): переезжает к новому разделу, при свайпе — за пальцем.
+   Только во встроенных стилях — у тем выбранный раздел выделяет сама тема */
+html.mobile .mnavpill {
+  position: fixed; left: 0; top: 0; z-index: 1; display: none; width: 60px; height: 32px; border-radius: 16px;
+  pointer-events: none; opacity: 0; transition: opacity .2s;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+html.mobile:is([data-style="neon"], [data-style="royal"], [data-style="steam"], [data-style="lolitta"]) .mnavpill { display: block; }
+html.mobile .mnavpill.on { opacity: 1; }
+html.mobile[data-style="neon"] .mnavpill { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 40%, transparent); }
+html.mobile:is([data-style="royal"], [data-style="steam"]) .mnavpill {
+  border-radius: 3px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); box-sizing: border-box;
+}
+html.mobile[data-style="lolitta"] .mnavpill { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 html.mobile .side > #wave { grid-column: 1; }
 html.mobile .side > #likes { grid-column: 2; }
-html.mobile .side > #settingsBtn { grid-column: 3; }
+html.mobile .side > #radarBtn { grid-column: 3; }
+/* точка «есть новинки» (pages/radar.js) — у значка, а не в углу ячейки */
+html.mobile .side > #radarBtn .rddot { top: 4px; right: calc(50% - 18px); }
 html.mobile .side > #profile { grid-column: 4; }
 
 html.mobile .app > .main {
   grid-column: 1 / -1 !important; grid-row: 2 !important;
   padding: 0 var(--m-pad) !important; -webkit-overflow-scrolling: touch;
-  touch-action: pan-y; /* свайпы влево-вправо между разделами (mobile.js) — не прокрутка страницы */
+  touch-action: pan-y; /* свайпы влево-вправо между разделами (mobile/motion.js) — не прокрутка страницы */
 }
+/* снимок прежней страницы, пока уезжает (mobile/motion.js): без своих анимаций — у тем они по data-page и
+   запустились бы на копии заново */
+html.mobile .app > .main.mghost, html.mobile .mghost * { animation: none !important; transition: none !important; }
 /* потянуть страницу вниз — обновить (mobile/pull.js): кружок под строкой поиска едет за пальцем; стрелка
    разворачивается, когда отпустить уже можно; пока обновляется — крутится дугой */
 html.mobile .mpull {

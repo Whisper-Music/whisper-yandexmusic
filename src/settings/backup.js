@@ -28,6 +28,7 @@ import { GROUPS } from "../pages/wave.js";
   "ym_plays_pending", "ym_plays_cur",     // неотправленные отчёты о прослушиваниях: из копии ушли бы второй раз
   "ym_libsync",     // что этот компьютер уже отправил в библиотеку архива: на другом сочлось бы удалением всех треков
   "ym_errlog",      // журнал ошибок — про этот компьютер
+  "ym_radar",       // «Радар новинок»: загруженные релизы — кэш на 3 часа
   "whisper_remote"]);   // пульт (core/remote.js): номер этого устройства — у другого был бы тот же, и пульт их смешал бы
   const lsOk = (k) => typeof k === "string" && k.length > 0 && k.length <= 120 && !SECRET_RE.test(k) && !SKIP.has(k);
   // IndexedDB «whisper-edition» → группы копии

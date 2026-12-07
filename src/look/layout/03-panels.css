@@ -64,6 +64,7 @@ html:root[data-ly-sb="mini"] .side .nav:hover:not(.active) { transform: none; }
 .side > #settingsBtn { --ic: var(--ly-i-gear); }
 .side > #studioBtn { --ic: var(--ly-i-studio); }
 .side > #friendsBtn { --ic: var(--ly-i-friends); }
+.side > #radarBtn { --ic: var(--ly-i-radar); }
 .side > #profile { --ic: var(--ly-i-user); }
 /* под «Профилем» — небольшой пустой отступ (layout.js): в обычном виде, в свёрнутой панели и в мини-виде
    нижняя кнопка не прилипает к краю */

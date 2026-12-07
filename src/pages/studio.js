@@ -65,7 +65,8 @@ import { saveShared, share, shareSetup, sharedAll, sharing } from "./studioshare
   window.studioLikedList = () => items.filter((x) => x.liked && x.origin !== "replace").map((x) => ({ raw: toRaw(x), at: (x.likedAt || x.created || 0) * 1000 }));
   const likesRedraw = () => { if (typeof likesStudioChanged === "function") likesStudioChanged(); };
   // версии изменились — синхронизация через архив (libsync.js) отправит это чуть позже одной пачкой
-  const synced = () => window.libsyncPoke?.();
+  // и открытая вкладка «Лайки» → «Скачанные» (likes.js) перерисовывается
+  const synced = () => { window.libsyncPoke?.(); window.savedChanged?.(); };
   window.studioToggleLike = async (t) => {
     const it = byId(String(t?.id));
     if (!it) return;
@@ -85,6 +86,7 @@ import { saveShared, share, shareSetup, sharedAll, sharing } from "./studioshare
     loaded = true;
     paintList(); refreshHearts();
     window.plLocalRefresh?.();          // pages/playlists.js: свои треки в открытом плейлисте
+    window.savedChanged?.();            // pages/likes.js: вкладка «Скачанные»
     if (items.some((x) => x.liked)) likesRedraw();
   }
   // libsync.js: из архива пришли треки или лайки с другого устройства — перечитать список с диска
@@ -368,6 +370,10 @@ import { saveShared, share, shareSetup, sharedAll, sharing } from "./studioshare
     paintList(); refreshHearts(); likesRedraw(); synced();
   };
   window.studioPlay = (id) => playItem(String(id));
+  // «Лайки» → «Скачанные» (pages/likes.js): все свои треки на диске — с лайком и без; at — когда сохранён, мс
+  window.studioAll = () => items.map((x) => ({ raw: toRaw(x), at: (x.created || 0) * 1000, origin: x.origin || "cut", site: x.source?.site || "", ext: x.ext || "" }));
+  // удалить свой трек с диска (то же окно подтверждения, что в студии); true — удалён
+  window.studioRemove = async (id) => { const it = byId(String(id)); if (!it) return false; await remove(it); return !byId(it.id); };
   function playItem(id) {
     const arr = shown().some((x) => x.id === id) ? shown() : items;
     const i = arr.findIndex((x) => x.id === id);

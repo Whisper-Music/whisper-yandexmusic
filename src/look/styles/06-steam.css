@@ -187,6 +187,7 @@
 :root[data-style="steam"] #settingsBtn { --ic: var(--gear); }
 :root[data-style="steam"] #studioBtn { --ic: var(--ly-i-studio); }
 :root[data-style="steam"] #friendsBtn { --ic: var(--ly-i-friends); }
+:root[data-style="steam"] #radarBtn { --ic: var(--ly-i-radar); }
 :root[data-style="steam"] #profile { --ic: var(--i-user); }
 :root[data-style="steam"] .search, :root[data-style="steam"] input[type=password], :root[data-style="steam"] .field {
   border-radius: 3px; border: 1px solid var(--ln); font-family: inherit;

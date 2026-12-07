@@ -43,6 +43,11 @@ html.mobile .mptx small { font-size: 12.5px; color: var(--muted); }
 html.mobile .mpgo { flex: none; width: 18px; height: 18px; background: var(--muted); -webkit-mask: var(--m-i-go) center / contain no-repeat; mask: var(--m-i-go) center / contain no-repeat; }
 html.mobile .mprow.danger { justify-content: center; color: #ff8a9a; min-height: 50px; }
 /* версия приложения под «Выйти из Яндекса» (sections.js) */
+html.mobile .mpupd {
+  display: block; margin: 0 auto 8px; padding: 8px 14px; border: 0; border-radius: 10px; background: none;
+  font: inherit; font-size: 13px; color: var(--accent); cursor: pointer;
+}
+html.mobile .mpupd:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
 html.mobile .mpver { margin: 8px 0 4px; text-align: center; font-size: 12px; color: var(--muted); opacity: .8; font-variant-numeric: tabular-nums; }
 html.mobile .mptiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
 /* шапка профиля (как в макете): аватар и ник Whisper Archive, карандаш; без архива — пустой кружок и подсказка.

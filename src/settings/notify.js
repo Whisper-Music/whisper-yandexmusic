@@ -7,13 +7,15 @@ import { invoke } from "../app/base.js";
 // Настройки — Приложение → Уведомления (выключатель + «Подробная настройка…»), localStorage ym_notify.
 (() => {
   const KEY = "ym_notify";
-  const DEF = { on: true, invite: true, wink: true, always: false, sound: true, info: "full", corner: "br" };
-  const KINDS = ["invite", "wink"];
+  // release — новинки любимых авторов («Радар новинок», pages/radar.js): одно уведомление при запуске, поэтому
+  // показывается и в открытом окне (при запуске окно почти всегда на виду)
+  const DEF = { on: true, invite: true, wink: true, release: true, always: false, sound: true, info: "full", corner: "br" };
+  const KINDS = ["invite", "wink", "release"];
   const INFO = [["full", "Полностью", "Кто и что: «Вадим зовёт тебя в комнату»"],
     ["short", "Без имён", "Только что случилось: «Тебя зовут в комнату»"],
     ["none", "Скрыть", "Просто «Новое уведомление» — без подробностей"]];
   const CORNERS = [["tl", "Слева сверху"], ["tr", "Справа сверху"], ["bl", "Слева снизу"], ["br", "Справа снизу"]];
-  const SHORT = { invite: "Тебя зовут в комнату", wink: "Тебе подмигнули", test: "Так выглядят уведомления" };
+  const SHORT = { invite: "Тебя зовут в комнату", wink: "Тебе подмигнули", release: "Новинка у любимого автора", test: "Так выглядят уведомления" };
   const $n = (s) => document.getElementById(s);
   let st = load();
   function load() {
@@ -21,7 +23,7 @@ import { invoke } from "../app/base.js";
       const v = JSON.parse(localStorage.getItem(KEY) || "{}");
       const out = { ...DEF };
       if (v && typeof v === "object") {
-        for (const k of ["on", "invite", "wink", "always", "sound"]) if (typeof v[k] === "boolean") out[k] = v[k];
+        for (const k of ["on", "invite", "wink", "release", "always", "sound"]) if (typeof v[k] === "boolean") out[k] = v[k];
         if (INFO.some(([id]) => id === v.info)) out.info = v.info;
         if (CORNERS.some(([id]) => id === v.corner)) out.corner = v.corner;
       }
@@ -86,7 +88,7 @@ import { invoke } from "../app/base.js";
   // { kind, title, body } → true — показано
   window.sysNotify = async ({ kind, title, body } = {}) => {
     if (!st.on || !KINDS.includes(kind) || !st[kind]) return false;
-    if (!st.always && !away()) return false;
+    if (!st.always && kind !== "release" && !away()) return false;
     const t = `${title}\n${body}`;
     if (t === lastText && Date.now() - lastAt < 4000) return false;
     lastText = t; lastAt = Date.now();
@@ -102,7 +104,8 @@ import { invoke } from "../app/base.js";
     const more = $n("ntMore"); if (more) more.hidden = !st.on;
     const sum = $n("ntSum");
     if (sum) {
-      const kinds = [st.invite && "приглашения", st.wink && "подмигивания"].filter(Boolean).join(" и ");
+      const ks = [st.invite && "приглашения", st.wink && "подмигивания", st.release && "новинки"].filter(Boolean);
+      const kinds = ks.length > 1 ? `${ks.slice(0, -1).join(", ")} и ${ks[ks.length - 1]}` : ks.join("");
       sum.textContent = kinds ? `${kinds[0].toUpperCase()}${kinds.slice(1)} · ${corName()} · ${st.sound ? "со звуком" : "без звука"}`
         : "Не выбрано ни одного вида уведомлений";
     }
@@ -121,7 +124,7 @@ import { invoke } from "../app/base.js";
   }
   function paintModal() {
     for (const [k, s] of Object.entries(m.sw)) s.i.checked = st[k];
-    m.sw.always.i.disabled = !st.invite && !st.wink;
+    m.sw.always.i.disabled = !st.invite && !st.wink;     // новинки и так показываются в открытом окне
     for (const b of m.info) b.classList.toggle("active", b.dataset.v === st.info);
     m.infoNote.textContent = (INFO.find(([id]) => id === st.info) || INFO[0])[2];
     for (const b of m.corners) { const on = b.dataset.c === st.corner; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
@@ -132,6 +135,7 @@ import { invoke } from "../app/base.js";
     const swS = {
       invite: sw("invite", "Приглашения в комнату", "Друг позвал тебя в комнату «Слушать вместе»"),
       wink: sw("wink", "Подмигивания в комнате", "Участник комнаты подмигнул тебе: попросил переключить трек, сделать тише…"),
+      release: sw("release", "Новинки любимых авторов", "При запуске: у автора, которого ты часто слушаешь, вышел альбом или трек («Радар новинок»)"),
       always: sw("always", "Даже когда окно открыто", "Выключено — уведомление только когда окно свёрнуто или в фоне"),
       sound: sw("sound", "Звук уведомления", "Короткий «дзынь», как в мессенджерах"),
     };
@@ -161,7 +165,7 @@ import { invoke } from "../app/base.js";
     const d = openDetails({
       title: "Уведомления", foot: [tb],
       body: (b) => b.append(
-        sec("Что показывать", swS.invite.l, swS.wink.l, swS.always.l),
+        sec("Что показывать", swS.invite.l, swS.wink.l, swS.release.l, swS.always.l),
         sec("Звук", swS.sound.l),
         sec("Текст уведомления", seg, infoNote),
         sec("Где появляться", scr, cornerNote),

@@ -3,7 +3,7 @@
 // (свой $); queue, audio, togglePlay… из main.js — по имени внутри функций (модуль видит глобальную область обычных скриптов).
 // Наружу — через window в конце файла (main.js, yandex.js, cli.js, mobile.js вызывают их по имени). Свои переменные
 // (fullRun, fPeek…) снаружи не меняют: для этого fullResume, fullPeek, lyricsForget.
-import { COVER_W, fill, fmtTime, invoke, setCover, setText } from "../app/base.js";
+import { fill, fmtTime, invoke, isCoverStub, setCover, setText } from "../app/base.js";
 import { albumOf, cover, fillArtists } from "../app/list.js";
 import { showToast } from "../app/menu.js";
 import { navigate } from "../app/nav.js";
@@ -231,7 +231,7 @@ $("#fCover").addEventListener("click", () => {
   if (f.dataset.mode === "lyrics") { fPeek = true; setFullMode("cover"); paintFCover(); return; }
   if (fPeek) { fPeek = false; setFullMode("lyrics"); paintFCover(); return; }
   const src = $("#fCover").currentSrc || $("#fCover").src;
-  if (src && $("#fCover").getAttribute("src") !== COVER_W) window.imgView?.show?.(src, { square: true });
+  if (src && !isCoverStub($("#fCover").getAttribute("src") || "")) window.imgView?.show?.(src, { square: true });
 });
 function paintFCover() {
   const cv = $("#fCover"), f = $("#full");

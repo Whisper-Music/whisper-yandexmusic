@@ -1,4 +1,6 @@
 // Поиск: окно под полем поиска — история и «Открывал», лучший результат и списки по типам (трек, артист, альбом).
+// Запрос совпал с жанром или настроением «Моей волны» («фонк», «phonk», «весёлое») — первым идёт «Моя волна по жанру».
+// Вид «Мозаика» (Интерфейс → Расположение, app/mosaic.js) — те же результаты плитками из обложек.
 // ES-модуль, подключён ПЕРЕД app/main.js. При загрузке только объявляет своё и вешает обработчики (свой $);
 // ym, renderList, navigate, queue… из main.js — по имени внутри функций (модуль видит глобальную область обычных
 // скриптов). Снаружи ничего не зовут: поиск открывается щелчком и вводом в #search.
@@ -11,7 +13,8 @@ import { syncGotRow } from "../library/downloads.js";
 import { showAlbum, showArtist } from "./artist.js";
 import { normQ, offlineNote, offlinePick, trackHay } from "./likes.js";
 import { playAlbumById } from "./stats.js";
-import { pickStation, showWave } from "./wave.js";
+import { loadStations, pickStation, showWave, stations } from "./wave.js";
+import { mosaic, mosaicOn } from "../app/mosaic.js";
 import { play } from "../player/core.js";
 import { isLiked, setHeart, toggleLike } from "../player/like.js";
 const $ = (s) => document.querySelector(s);
@@ -92,6 +95,122 @@ function playSearchTrack(x) {
   play(0);
 }
 
+// ---------- «Моя волна по жанру» ----------
+// Совпадение с названием станции (жанр, поджанр, настроение…) или её латинским именем из seed (genre:phonk).
+// Жанры совпадают и по началу слова (от 4 букв: «синтв» → «Синтвейв»), остальное — только целиком.
+const normG = (s) => String(s || "").toLowerCase().replace(/ё/g, "е").replace(/[-_/.,!?«»"']+/g, " ").replace(/\s+/g, " ").trim();
+const WAVE_LABEL = { genre: "Моя волна по жанру", subgenre: "Моя волна по жанру", mood: "Моя волна по настроению",
+  character: "Моя волна · характер", language: "Моя волна по языку" };
+async function genreMatch(q) {
+  const n = normG(q);
+  if (n.length < 2 || n.length > 40) return null;
+  try { await loadStations(); } catch { return null; }
+  let best = null;
+  for (const [type, arr] of Object.entries(stations.groups || {})) {
+    const isGenre = type === "genre" || type === "subgenre";
+    for (const st of arr || []) {
+      const name = normG(st.name), slug = normG(String(st.seed).split(":")[1] || "");
+      let score = name === n || slug === n ? 10 : isGenre && n.length >= 4 && (name.startsWith(n) || slug.startsWith(n)) ? 5 : 0;
+      if (!score) continue;
+      score += type === "genre" ? 2 : type === "subgenre" ? 1 : 0;
+      if (!best || score > best.score) best = { seed: st.seed, name: st.name, type, score };
+    }
+  }
+  return best;
+}
+const startGenre = (g) => { goTop(showWave); pickStation(g.seed, g.name); };
+const WAVE_SVG = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+// карточка над «Лучшим результатом» в виде списка
+function renderGenreBest(g) {
+  const li = document.createElement("li");
+  li.className = "best genrebest";
+  const ic = document.createElement("span"); ic.className = "gbico"; ic.innerHTML = WAVE_SVG;
+  const body = document.createElement("div");
+  body.className = "bbody";
+  body.innerHTML = '<small class="blabel"></small><span class="t"></span><span class="a"></span>';
+  body.querySelector(".blabel").textContent = "Лучший результат · " + (WAVE_LABEL[g.type] || "Моя волна");
+  body.querySelector(".t").textContent = g.name;
+  body.querySelector(".a").textContent = "Бесконечный поток треков в этом жанре";
+  if (!(g.type === "genre" || g.type === "subgenre")) body.querySelector(".a").textContent = "Моя волна подстроится под выбор";
+  const pb = document.createElement("button");
+  pb.className = "bplay"; pb.title = "Включить волну"; pb.innerHTML = ICON.play;
+  pb.onclick = (e) => { e.stopPropagation(); startGenre(g); };
+  li.onclick = () => startGenre(g);
+  li.append(ic, body, pb);
+  $("#list").prepend(li);
+}
+
+// ---------- мозаика ----------
+const names = (x) => (x.artists || []).map((a) => a.name).filter(Boolean).join(", ");
+function tileOf(type, x, note) {
+  const pick = () => { pushSearchHist(searchQ); pushSearchPick(type, x); };
+  if (type === "track") {
+    const go = () => { pick(); playSearchTrack(x); };
+    return { id: x.id, img: cover(x, "200x200"), img2x: cover(x, "400x400"), title: x.title, sub: names(x), note, open: go, play: go };
+  }
+  if (type === "album") {
+    return { albumId: x.id, img: cover(x, "200x200"), img2x: cover(x, "400x400"), title: x.title, sub: [names(x), x.year].filter(Boolean).join(" · "), note: note || "Альбом",
+      open: () => { pick(); navigate(() => showAlbum(x.id)); }, play: () => { pick(); playAlbumById(x); }, playTitle: "Слушать альбом" };
+  }
+  const u = x.cover?.uri || x.ogImage;
+  return { img: u ? cover({ coverUri: u }, "200x200") : "", img2x: u ? cover({ coverUri: u }, "400x400") : "", title: x.name, sub: "Артист", note,
+    open: () => { pick(); navigate(() => showArtist(x.id)); },
+    play: () => { pick(); goTop(showWave); pickStation("artist:" + x.id, x.name); }, playTitle: "Моя волна по артисту" };
+}
+function renderSearchMosaic(type, items, best, genre) {
+  const tiles = [];
+  if (genre) {
+    const go = () => { pushSearchHist(searchQ); startGenre(genre); };
+    tiles.push({ wave: true, title: genre.name, note: WAVE_LABEL[genre.type] || "Моя волна", sub: "Лучший результат", open: go, play: go, playTitle: "Включить волну" });
+  }
+  if (best) tiles.push(tileOf(best.type, best.result, "Лучший результат"));
+  for (const x of items) tiles.push(tileOf(type, x));
+  const li = document.createElement("li");
+  li.className = "mosli";
+  // после длинных «Лайков» у списка остаётся .biglist (content-visibility у строк) — мозаике он не нужен
+  $("#list").classList.remove("biglist");
+  const grid = mosaic(tiles);
+  li.append(grid);
+  $("#list").append(li);
+  return grid;
+}
+// мозаика заполняется не одной страницей: сразу ещё две, дальше — сами при прокрутке к низу («Показать ещё»)
+function mosaicPages(grid, q, type, first, seenIds, my) {
+  const key = SEARCH_KEYS[type], more = $("#more");
+  const per = first?.perPage || first?.results?.length || 20, total = first?.total || 0;
+  let page = 0, loading = false, done = (page + 1) * per >= total;
+  const next = async () => {
+    if (loading || done || my !== nav) return;
+    loading = true; page++;
+    try {
+      const r = await ym("search", { query: { text: q, type, page } });
+      if (my !== nav) return;
+      const arr = (r?.[key]?.results || []).filter((x) => !seenIds.has(String(x.id)));
+      arr.forEach((x) => seenIds.add(String(x.id)));
+      grid.add(arr.map((x) => tileOf(type, x)));
+      done = !arr.length || (page + 1) * per >= total;
+    } catch { done = true; }
+    finally {
+      loading = false;
+      if (my !== nav) return;
+      more.hidden = done;
+      // всё ещё у самого низа (окно высокое) — следующая страница сразу: наблюдатель второй раз не сработает
+      if (!done) requestAnimationFrame(() => { if (my === nav && more.getBoundingClientRect().top < innerHeight + 600) next(); });
+    }
+  };
+  more.onclick = next;
+  more.hidden = done;
+  next().then(next);
+}
+// «Показать ещё» под мозаикой нажимается сам, когда до него остаётся немного прокрутки
+const moreIo = new IntersectionObserver((es) => {
+  const m = $("#more");
+  if (es.some((e) => e.isIntersecting) && !m.hidden && $("#list .mosli")) m.click();
+}, { root: document.querySelector(".main"), rootMargin: "0px 0px 600px 0px" });
+moreIo.observe($("#more"));
+// вид поменяли в настройках — открытый поиск перерисовывается
+document.addEventListener("whisper:mosaic", () => { if (searchOpen() && searchQ && searchTab !== "history") goTop(() => showSearch(searchQ)); });
+
 function searchChips(active) {
   setChips([["track", "Треки"], ["artist", "Артисты"], ["album", "Альбомы"], ["history", "История"]], active, (t) => {
     if (t === "history") return goTop(() => showSearch(searchQ, true));
@@ -123,9 +242,10 @@ async function showSearch(q, historyTab = false) {
   $("#status").textContent = "Идёт поиск…";
   const type = searchType, key = SEARCH_KEYS[type];
   // type=all возвращает best — лучшее совпадение, которое Яндекс ставит первым; второй запрос — полный список по фильтру
-  const [allR, listR] = await Promise.allSettled([
+  const [allR, listR, genreR] = await Promise.allSettled([
     ym("search", { query: { text: q, type: "all", page: 0 } }),
     ym("search", { query: { text: q, type, page: 0 } }),
+    genreMatch(q),
   ]);
   if (my !== nav) return;
   const all = allR.status === "fulfilled" ? allR.value : null;
@@ -140,6 +260,16 @@ async function showSearch(q, historyTab = false) {
   const best = all?.best;
   const bestOk = !!(best && BEST_LABEL[best.type] && best.result && best.result.id != null);
   if (bestOk && best.type === type) items = items.filter((x) => String(x.id) !== String(best.result.id));   // не дублируем его в списке
+  const genre = genreR.status === "fulfilled" ? genreR.value : null;
+
+  if (mosaicOn()) {
+    const grid = renderSearchMosaic(type, items, bestOk ? best : null, genre);
+    const seenIds = new Set(items.map((x) => String(x.id)));
+    if (bestOk && best.type === type) seenIds.add(String(best.result.id));
+    mosaicPages(grid, q, type, (list || all)?.[key], seenIds, my);
+    $("#status").textContent = items.length || bestOk || genre ? "" : "Ничего не найдено";
+    return;
+  }
 
   if (type === "track") renderList(items, false, { play: playSearchTrack });
   else if (type === "artist") renderArtists(items);
@@ -150,7 +280,8 @@ async function showSearch(q, historyTab = false) {
     if (x) searchPickOf.set(li, { type, x });
   });
   if (bestOk) renderBest(best.type, best.result);
-  $("#status").textContent = items.length || bestOk ? "" : "Ничего не найдено";
+  if (genre) renderGenreBest(genre);           // волна по жанру — над лучшим результатом Яндекса
+  $("#status").textContent = items.length || bestOk || genre ? "" : "Ничего не найдено";
 }
 
 // карточка «Лучший результат» — первая строка списка, поэтому resetView убирает её вместе со списком

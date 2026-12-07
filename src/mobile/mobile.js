@@ -18,6 +18,9 @@
     tray_playing: null, tray_lang: null, tray_icon: null, tray_mode: null, thumbbar_state: null,
     mini_state: null, obs_state: null, obs_theme: null, discord_update: null, hotkeys_set: null,
     audio_devices_unlock: null, audio_endpoints: [], system_fonts: [],
+    // простой системы (yandex.js → kit.idleMs, его опрашивают общие модули): на телефоне — «не знаю», как в браузере.
+    // Без заглушки — сотни ошибок «Command sys_idle_ms not found» в журнале
+    sys_idle_ms: null,
   };
   // Свойства window.__TAURI__.core — только для чтения (геттеры), поэтому подменяем сам объект __TAURI__ копией,
   // в которой core.invoke — наш. Не вышло (объект закрыт) — ничего страшного: те команды просто ответят ошибкой.
@@ -64,10 +67,9 @@
     }
     const back = document.getElementById("back");
     if (back && !back.hidden) { back.click(); return true; }
-    // пульт и друзья открываются из профиля — «Назад» возвращает в профиль; настройки — только если их открыли
-    // оттуда (раздел или поиск настройки), а не кнопкой нижней панели
+    // пульт, друзья и настройки открываются из профиля — «Назад» возвращает в профиль
     const pg = document.querySelector(".main")?.dataset.page;
-    const fromProf = ["remoteBtn", "friendsBtn"].includes(pg) || (pg === "settingsBtn" && window.mobileSetFromProfile?.());
+    const fromProf = ["remoteBtn", "friendsBtn", "settingsBtn"].includes(pg);
     if (fromProf && window.mobileProfile) { window.mobileProfile(); return true; }
     return "bg";
   };

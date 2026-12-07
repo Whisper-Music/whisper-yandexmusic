@@ -136,6 +136,7 @@
 :root[data-style="lolitta"] #settingsBtn { --ic: var(--i-gear); }
 :root[data-style="lolitta"] #studioBtn { --ic: var(--ly-i-studio); }
 :root[data-style="lolitta"] #friendsBtn { --ic: var(--ly-i-friends); }
+:root[data-style="lolitta"] #radarBtn { --ic: var(--ly-i-radar); }
 :root[data-style="lolitta"] #profile { --ic: var(--i-user); }
 :root[data-style="lolitta"] #profile::before { width: 22px; height: 22px; }
 

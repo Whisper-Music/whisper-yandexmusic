@@ -22,8 +22,8 @@ import { play } from "./core.js";
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ name: dev?.name || last.name || "" })); } catch {} };
 
   const coverOf = (t) => (t?.coverUri ? "https://" + String(t.coverUri).replace("%%", "400x400") : null);
-  // Нет обложки Яндекса (свой трек, из архива) — телевизору та же заглушка, что в приложении (assets/cover-w.svg):
-  // SVG телевизоры не показывают, поэтому один раз рисуем её в JPEG 400×400; отдаёт её телевизору Rust (/c/…).
+  // Нет обложки Яндекса (свой трек, из архива) — телевизору та же заглушка, что в приложении (assets/cover-w.jpg,
+  // белый знак приложения): один раз берём её байты через холст (JPEG 400×400); отдаёт её телевизору Rust (/c/…).
   let artP = null;
   const placeholderArt = () => (artP ||= new Promise((res) => {
     const im = new Image();

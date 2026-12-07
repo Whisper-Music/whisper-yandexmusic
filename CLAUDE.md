@@ -87,7 +87,7 @@ src/                      фронтенд (без сборки, файлы от
                             app/      запуск и общее: main.js (общее состояние и порядок запуска — ~90 строк), base (invoke, $, DynCss, ICON,
                                       ym, lsJSON, safeUrl…), offline, menu (меню, тосты, modal), trackmenu (меню трека, скорость), nav
                                       (setHead, navigate/goTop, закладки, значки «играет», трей), pins (закреплённые, колонка сбоку), list
-                                      (renderList, строки, альбомы/артисты), login (вход, «Профиль», выход), window (кнопки окна),
+                                      (renderList, строки, альбомы/артисты), mosaic (вид «Мозаика» для поиска и радара), login (вход, «Профиль», выход), window (кнопки окна),
                                       boot.js, lsguard.js, perf.js, imgguard.js, yandex.js
                             player/   звук и очередь: core (play, showTrack, звуковой граф, кнопки плеера), volume (громкость, ползунки),
                                       volcurve (шкала громкости: window.volume — ПОЛОЖЕНИЕ ползунка, в звук — volGain(): шкала в дБ
@@ -97,7 +97,7 @@ src/                      фронтенд (без сборки, файлы от
                                       devprofile, transitions, prefetch, cache, plays
                             pages/    страницы: wave («Моя волна», станции), likes («Лайки», снимок, офлайн), playlists, search,
                                       artist (автор и альбом), artistprefs (лайк автора, «не рекомендовать»), stats («Статистика» по лайкам
-                                      + форматы чисел), listenstats, studio(+info), pagecache
+                                      + форматы чисел), listenstats, radar («Радар новинок»), studio(+info), pagecache
                             look/     оформление: styles/ (01-base … 11-extras — бывший styles.css, см. «Прочее»), config (cfg, встроенные стили, applyCfg, возможности тем, вкладка «Оформление»),
                                       colors («Тонкая настройка цветов»), bg (фон, видеообои, IDB), dynbg (динамический фон, палитра), lolitta
                                       (украшения), theme*, themefx, themelib, themeguard, wmtworker, layout, panels, mascot, dust, imgview,
@@ -116,7 +116,9 @@ src/                      фронтенд (без сборки, файлы от
                                       его зовёт mobile.js: window.mobileStart), mobilemedia (уведомление плеера Android); styles/01…06 — бывший
                                       mobile.css по разделам (общее, списки, плеер, волна и профиль, настройки, страницы);
                                       где в комментариях «mobile.css» — это они
-                            i18n/     i18n.js + en.js; assets/ — картинки (cover-w.svg, tray-mono.png)
+                            i18n/     i18n.js + en.js; assets/ — картинки (cover-w.jpg — заглушка обложки: белый знак
+                                      приложения на тёмном — нет обложки, не загрузилась или ещё грузится; COVER_W в base.js,
+                                      проверка — isCoverStub; tray-mono.png)
                           Ниже файлы названы без папки. Пути в JS (картинки, new Worker) — от index.html; importScripts
                           в воркере — от файла воркера.
   core/                   ЯДРО Whisper — ПОДМОДУЛЬ git (репозиторий Whisper-Music/whisper-core, общий с Whisper VK).
@@ -585,9 +587,38 @@ trusted-types default whisper-raw` (то же правило — в CSP брау
 - Обработчики клавиш не срабатывают в полях ввода (`input, textarea, [contenteditable]`) и при открытом `.modal`.
 
 ### Мелкие возможности — где что живёт
+- **«Лайки» → «⤓ Скачанные»** (likes.js → showSaved / paintSaved, CSS look/styles/09j-saved.css): всё на этом устройстве —
+  `downloaded_tracks` и свои треки студии (`window.studioAll()`: по ссылке, свои файлы, обрезки, замены — с лайком и без),
+  новые сверху; работает и без сети. У строки (`renderList` с `opts.extra`) — метка откуда (`.svtag`) и «Удалить с
+  устройства» (`.svdel`: скачанный — `deleteDownload`, свой — `window.studioRemove(id)`). Студия меняется → `window.savedChanged`.
+  Трек по ссылке (yt-dlp) сохраняется на устройство всегда: и при «В Whisper Archive» (dropin.js: `toLocal(false)` перед `toArchive`).
 - **Лайки авторов**: кнопка `#artistLikeBtn` на странице автора (`setHead({ artistLike })`), вкладка «Лайки» → «★ Авторы»
   (`showLikedArtists`). Операции net.rs — `likes_artists`, `artist_like_add`, `artist_like_remove`; номера — `likedArtists`
   (localStorage `ym_liked_artists`).
+- **«Радар новинок»** (pages/radar.js + radar.css, кнопка `#radarBtn`, страница `#radarPage`, стартовая страница `radar`):
+  вкладка «Мои авторы» — топ-20 исполнителей статистики за 90 дней (`window.lstatsApi.data(90)`, ключи `r.a` вида `i<id>`,
+  от 5 минут) + до 10 лайкнутых (`likedArtists`), у каждого `artist_albums` (sort-by year), релизы за 90 дней и будущие;
+  «Популярное» — net.rs `new_releases` (**`/landing-blocks/new-releases?count=60`**, ответ БЕЗ обёртки `result` — читать
+  через `invoke("ym_read")`, не `ym()`; старый `/landing3/new-releases` отдаёт релизы 2023 года) → `albums` (POST `/albums`,
+  `album-ids`). Статистика выключена — по умолчанию «Популярное». Кэш — localStorage `ym_radar` (3 ч, по uid; в копию не
+  попадает), увиденное/уведомлённое — `ym_radar_seen { uid, seen, told }`. Через 25 с после запуска и раз в 6 ч —
+  проверка: новое за неделю → `sysNotify({ kind: "release" })` (notify.js: вид «Новинки любимых авторов», показывается и
+  в открытом окне), точка `.rddot` на кнопке до открытия страницы. Включили/выключили статистику — событие
+  `whisper:lstats` (listenstats.js). Статистика прослушиваний (`ym_lstats_on`) теперь включена по умолчанию (`!== "0"`).
+  Консоль/проверка — `window.radar { open, check, data(kind, force) }`; проверка API — `cargo test --lib live_radar -- --ignored --nocapture`.
+- **Мозаика** (app/mosaic.js + mosaic.css): другой вид результатов поиска и радара — `mosaic(items)` → `.mosaic` с плитками
+  `.mtile` (CSS grid, `grid-auto-flow: row dense`; столбцы `--mcols` и клетку `--mcell` считает ResizeObserver; первая
+  плитка — `.first`, крупная, «лучшее совпадение»). Узоры `accent | big | even | random` (SHAPE / RAND), выбор —
+  Интерфейс → Расположение: `#mosView` (list|mosaic), `#mosShape` (строка `#mosShapeRow` видна только при мозаике; строки
+  `.lyfree` не прячутся у тем с `"layout": "fixed"`). localStorage `ym_mosaic { view, shape }`, смена — событие
+  `whisper:mosaic`. `grid.add(items)` дописывает плитки (узор продолжается); последние 4 плитки — 1×1, чтобы край
+  полотна был ровнее. В поиске мозаика — одна строка `#list li.mosli`: сразу 3 страницы результатов, дальше
+  `#more` нажимается сам у низа (search.js → mosaicPages, IntersectionObserver). В радаре мозаика — одно полотно
+  («Новинки твоих авторов» / «Популярные новинки»), без разбивки по неделям. Плитка играющего трека — `.playing` (`data-id`, по
+  `Whisper.on("track")`).
+- **«Моя волна по жанру» в поиске** (search.js → `genreMatch`): запрос сравнивается с названиями станций (`stations.groups`
+  из wave.js — жанры, поджанры, настроение, характер, язык) и латинским именем из seed (`genre:phonk`); жанры — и по началу
+  слова (от 4 букв). Нашлось — первым идёт `li.best.genrebest` (над лучшим результатом Яндекса), в мозаике — плитка `.mwave`.
 - **Закреплённые жанры волны**: звёздочка `.ststar` на пункте списка (`renderStations`), `stPins` — localStorage `ym_wave_pins`.
 - **Режим сна — своя громкость** (sleep.js, `#slVol`): пока режим включён, громкость запоминается в `ym_sleep.vol`,
   обычная ждёт в `ym_sleep.prev` и возвращается после сна (или при следующем запуске).

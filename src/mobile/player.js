@@ -130,10 +130,46 @@ function stallGuard() {
 function waveHere() {
   const main = document.querySelector(".app > .main"), wb = document.getElementById("waveBtn");
   if (!main) return;
+  const waveOn = () => { try { return (typeof wave === "object" && !!wave?.on) || offWaveOn(); } catch { return false; } };
+  // Пуск в мини-плеере: k = 1 — виден, 0 — убран (на «Моей волне», пока играет волна). Место кнопки в разметке
+  // остаётся, а двигаются только transform и opacity: кнопка уменьшается и гаснет, «назад» и сердечко съезжают на
+  // её место. Ширину не меняем — она пересчитывала бы весь мини-плеер каждый кадр, и анимация шла рывками.
+  // При свайпе между разделами k идёт вслед за пальцем (mobile/motion.js → window.mobilePlayK.drag).
+  const pb = document.getElementById("play"), pv = document.getElementById("prev"), lk = document.getElementById("likeBtn");
+  const still = () => root.dataset.anim === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const kOf = (page) => (page === "wave" && waveOn() ? 0 : 1);
+  let k = 1, anims = [];
+  const look = (v) => {
+    const w = pb?.offsetWidth || 44;
+    return [{ scale: String(0.3 + 0.7 * v), opacity: String(v) }, { translate: `${Math.round((1 - v) * w)}px` }];
+  };
+  const put = (v) => {
+    k = v;
+    const [a, b] = look(v);
+    if (pb) { Object.assign(pb.style, a); pb.style.pointerEvents = v < 0.5 ? "none" : ""; pb.tabIndex = v < 0.5 ? -1 : 0; }
+    for (const e of [pv, lk]) if (e) e.style.translate = b.translate;
+  };
+  const to = (v, animate) => {
+    for (const a of anims) a.cancel();
+    anims = [];
+    if (v === k && !animate) return put(v);
+    if (animate && v !== k && !still()) {
+      const [a0, b0] = look(k), [a1, b1] = look(v), o = { duration: 300, easing: "cubic-bezier(.3, .9, .3, 1)" };
+      if (pb) anims.push(pb.animate([a0, a1], o));
+      for (const e of [pv, lk]) if (e) anims.push(e.animate([b0, b1], o));
+    }
+    put(v);
+  };
   const upd = () => {
-    let on = false;
-    try { on = (typeof wave === "object" && !!wave?.on) || offWaveOn(); } catch {}
-    root.classList.toggle("m-wavehere", main.dataset.page === "wave" && on);
+    const v = kOf(main.dataset.page);
+    root.classList.toggle("m-wavehere", v === 0);
+    if (v !== k) to(v, true);
+  };
+  window.mobilePlayK = {
+    // свайп от раздела a к b, пройдено p (0…1)
+    drag(a, b, p) { for (const x of anims) x.cancel(); anims = []; const ka = kOf(a), kb = kOf(b); if (ka !== kb || k !== ka) put(ka + (kb - ka) * Math.max(0, Math.min(1, p))); },
+    sync() { to(kOf(main.dataset.page), true); },      // не дотянули — к виду текущего раздела
+    slide(page) { to(kOf(page), true); },              // отпустили на соседнем — к его виду, вместе со страницей
   };
   new MutationObserver(upd).observe(main, { attributes: true, attributeFilter: ["data-page"] });
   if (wb) new MutationObserver(upd).observe(wb, { attributes: true, childList: true });

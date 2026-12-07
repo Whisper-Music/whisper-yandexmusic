@@ -19,9 +19,9 @@ html.mobile .player > .pcenter { display: contents; }
 html.mobile .player .ctrls { grid-column: 2; grid-row: 1; gap: 0; }
 html.mobile .player .ctrls button { width: 40px; height: 44px; }
 html.mobile .player .ctrls .playbtn { width: 44px; height: 44px; }
-/* на «Моей волне», пока играет волна, пуск/пауза — большая кнопка на экране; второй в мини-плеере не нужно
-   (mobile.js → html.m-wavehere). Играет что-то другое — пуск в мини-плеере остаётся */
-html.mobile.m-wavehere .player .ctrls .playbtn { display: none !important; }
+/* на «Моей волне», пока играет волна, пуск/пауза — большая кнопка на экране; второй в мини-плеере не нужно.
+   Прячет и показывает её mobile/player.js (waveHere) — масштабом и прозрачностью, «назад» и сердечко съезжают
+   на её место сдвигом; при свайпе между разделами — вслед за пальцем */
 /* линия трека — вся панель, как мини-вид на компьютере (layout.css, data-ly-ui="super"): заполнение слева
    направо под обложкой и кнопками. Нажимать её саму нельзя (нажатия — кнопкам и открытию плеера); перемотка —
    полоса .mgrab вдоль верхнего края (mobile.js → seekBar), пока тянут — тонкая метка и время над панелью */

@@ -486,6 +486,38 @@ async function ctxReady() {
   return actx.state === "running";
 }
 
+// Телефон: устройство вывода появилось или пропало (Bluetooth машины, наушники) — MainActivity.kt → whisperAudioRoute.
+// Звуковой граф после пропажи устройства может так и остаться привязанным к нему: actx «running», трек играет, время
+// идёт — а звука нет, пока Bluetooth не переподключат. Граф и плеер пересоздаются: играло — продолжает с того же
+// места на новом устройстве, стояло на паузе — «Играть» загрузит трек с того же места. Без графа (<audio> напрямую)
+// звук переходит на новое устройство сам — там только выбрасываем уснувший граф, следующий создастся заново.
+function rebuildAudioOut(tries = 0) {
+  if (!actx || audio?._native) return;
+  if (transit && tries < 10) { setTimeout(() => rebuildAudioOut(tries + 1), 1500); return; }   // трек грузится — не обрываем
+  if (!audio?._src) { try { actx.close(); } catch {} actx = null; analyser = null; return; }
+  if (needLoad || current < 0 || !queue[current]) {
+    const old = audio;
+    old.pause(); old._src?.disconnect(); old.removeAttribute("src"); old.load();
+    try { actx.close(); } catch {}
+    actx = null; analyser = null;
+    audio = makeAudio(false); audioViz = false;           // граф создастся заново, когда трек загрузят
+    return;
+  }
+  const i = current, playing = !audio.paused, pos = audio.currentTime || resumePos || 0;
+  const old = audio;
+  old.pause(); old._src?.disconnect(); old.removeAttribute("src"); old.load();
+  try { actx.close(); } catch {}
+  actx = null; analyser = null;
+  const want = vizWanted();
+  audio = makeAudio(want); audioViz = want;
+  if (playing) play(i, pos, true); else stopForRetry(pos);
+}
+if (window.isMobile) {
+  let routeT = 0;
+  // одно переключение — это несколько событий подряд (A2DP, звонки, LE Audio): ждём, пока уляжется
+  window.whisperAudioRoute = () => { clearTimeout(routeT); routeT = setTimeout(() => rebuildAudioOut(), 700); };
+}
+
 // Сторож воспроизведения — последняя линия обороны, что бы ни было причиной:
 // * трек не начал играть за 30 с (запрос завис, audio.play() не вернулся) — пробуем заново со свежей ссылкой;
 // * трек играл и встал (позиция не двигается 20 с, хотя не на паузе) — перезапускаем с того же места.
@@ -720,12 +752,15 @@ $("#next").onclick = () => {
   const n = nextIndex(false);
   if (n >= 0 && (n < queue.length || wave.on)) play(n); else onQueueEnd();
 };
-$("#prev").onclick = () => {
-  if (!needLoad && audio.currentTime > 3) { audio.currentTime = 0; return; }
+// force — сразу прошлый трек, даже если этот играет дольше 3 с (свайп по обложке на телефоне: листают треки, а не перематывают)
+function prevTrack(force) {
+  if (!force && !needLoad && audio.currentTime > 3) { audio.currentTime = 0; return; }
   const n = prevIndex();
   if (n >= 0) play(n);
-};
+}
+const hasPrev = () => prevIndex() >= 0;
+$("#prev").onclick = () => prevTrack(false);
 
-export { refreshPlayerBtns, directLink, markPlaying, swapCover, showTrack, saveLast, togglePlay, restorePlayer, play, stopForRetry,
+export { prevTrack, hasPrev, refreshPlayerBtns, directLink, markPlaying, swapCover, showTrack, saveLast, togglePlay, restorePlayer, play, stopForRetry,
   offlineFallback, offWaveOn, ctxReady, recoverPlayback, outVol, makeAudio, vizWanted, applyViz, ensureVizAudio, vizStart, vizStop, setVizFull,
   vfPoke, LOCAL_BASE, sleepMs, rgba };

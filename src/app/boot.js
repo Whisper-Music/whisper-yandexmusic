@@ -26,7 +26,9 @@
   // Окно — на экран сразу, шторкой в цвете стиля (Rust ставит этот цвет фоном движка до первой отрисовки).
   // Скрытое окно WebView2 не готовит к показу: раньше после показа ещё ~0,7 с не было ни кадра. Теперь эта подготовка
   // идёт, пока грузятся скрипты и стиль, а интерфейс под шторкой проявляется, когда всё готово (finish ниже).
-  try { window.__TAURI__?.core?.invoke("app_ready", { bg: bootBg }); } catch {}
+  // на телефоне команды нет (окно у Android одно и показано сразу), а заглушка mobile.js подключается позже этого
+  // места — каждый запуск оставлял в журнале ошибку «Command app_ready not found»
+  if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "")) try { window.__TAURI__?.core?.invoke("app_ready", { bg: bootBg }); } catch {}
 
   const need = new Set(["bg", "themes"]);
   let done = false;

@@ -25,7 +25,7 @@
     const sh = $("sh");
     sh.disabled = !s.shuffleOk;
     sh.classList.toggle("on", !!s.shuffleOk && !!s.shuffle);
-    sh.title = s.shuffleOk ? (s.shuffle ? "Случайный порядок: включён" : "Случайный порядок") : "Случайный порядок доступен только в альбомах и лайках";
+    sh.title = s.shuffleOk ? (s.shuffle ? "Случайный порядок: включён" : "Случайный порядок") : "Случайный порядок доступен в альбомах, плейлистах, лайках и у артиста";
     const rp = $("rp"), r = s.repeat | 0;
     rp.innerHTML = r === 2 ? ICON.repeatOne : ICON.repeat;
     rp.classList.toggle("on", r > 0);

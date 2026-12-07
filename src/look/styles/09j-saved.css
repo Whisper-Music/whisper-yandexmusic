@@ -1,0 +1,17 @@
+/* «Лайки» → «Скачанные» (pages/likes.js → savedExtra): у строки — откуда трек и «Удалить с устройства» */
+.list li .svx { flex: none; margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.list li .svx + .gotmark, .list li .svx + .likebtn, .list li .svx ~ .likebtn { margin-left: 0; }
+.svtag {
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap; color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.svdel {
+  width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--muted); cursor: pointer; opacity: .55; transition: opacity .15s, color .15s, background .15s;
+}
+.svdel svg { width: 18px; height: 18px; }
+.list li:hover .svdel, .svdel:focus-visible { opacity: 1; }
+.svdel:hover { color: #ff6b6b; background: rgba(255, 80, 80, .12); }
+.svdel:disabled { opacity: .3; cursor: default; }
+:root:is([data-base="royal"], [data-base="steam"]) :is(.svtag, .svdel) { border-radius: 2px; }
+@media (max-width: 760px) { .svtag { display: none; } }

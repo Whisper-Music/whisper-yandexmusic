@@ -4,7 +4,8 @@
 import { ICON, wReport } from "../app/base.js";
 const $ = (s) => document.querySelector(s);
 
-const modesActive = () => !wave.on && (playCtx === "likes" || playCtx === "album" || playCtx === "playlist");
+// «artist» — все треки артиста с его страницы (pages/artist.js): перемешиваются все, а не только загруженные 50
+const modesActive = () => !wave.on && (playCtx === "likes" || playCtx === "album" || playCtx === "playlist" || playCtx === "artist");
 const effRepeat = () => (modesActive() ? repeat : repeat === 2 ? 2 : 0);
 function buildOrder() {
   order = queue.map((_, i) => i);
@@ -43,11 +44,16 @@ function updateModes() {
   rp.classList.toggle("on", er > 0);
   sh.innerHTML = ICON.shuffle;
   rp.innerHTML = er === 2 ? ICON.repeatOne : ICON.repeat;
-  sh.title = on ? (shuffle ? "Случайный порядок: включён" : "Случайный порядок") : "Случайный порядок доступен только в альбомах и лайках";
+  sh.title = on ? (shuffle ? "Случайный порядок: включён" : "Случайный порядок") : "Случайный порядок доступен в альбомах, плейлистах, лайках и у артиста";
   rp.title = on ? ["Повтор выключен", "Повтор всего списка", "Повтор трека"][repeat] : er === 2 ? "Повтор трека: включён" : "Повтор трека";
   wReport({ modes: { available: on, shuffle: on && shuffle, repeat: er } });
 }
-$("#shuffleBtn").onclick = () => { shuffle = !shuffle; if (shuffle) buildOrder(); saveModes(); updateModes(); };
+// у артиста в очереди сначала только первые 50 треков — включили перемешивание, догружаются остальные (nextIndex сам
+// пересоберёт порядок, когда очередь вырастет)
+$("#shuffleBtn").onclick = () => {
+  shuffle = !shuffle; if (shuffle) buildOrder(); saveModes(); updateModes();
+  if (shuffle && !wave.on && playCtx === "artist") window.artistFillQueue?.();
+};
 $("#repeatBtn").onclick = () => { repeat = modesActive() ? (repeat + 1) % 3 : repeat === 2 ? 0 : 2; saveModes(); updateModes(); };
 
 export { modesActive, effRepeat, buildOrder, nextIndex, prevIndex, saveModes, updateModes };

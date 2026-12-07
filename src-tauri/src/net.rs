@@ -221,6 +221,11 @@ const OPS: &[Op] = &[
     op("artist_brief", false, Verb::Get, "/artists/{id}/brief-info", Id::Item, &[], Body::None),
     op("artist_albums", false, Verb::Get, "/artists/{id}/direct-albums", Id::Item, &["page", "page-size", "sort-by"], Body::None),
     op("artist_tracks", false, Verb::Get, "/artists/{id}/tracks", Id::Item, &["page", "page-size"], Body::None),
+    // «Радар новинок» (pages/radar.js): новинки — из блока новой главной (старый /landing3/new-releases отдаёт
+    // релизы 2023 года); ответ без обёртки result, альбомы там в новом виде — поэтому потом сами альбомы
+    // одним запросом /albums (привычные поля: coverUri, type, trackCount)
+    op("new_releases", false, Verb::Get, "/landing-blocks/new-releases", Id::No, &["count"], Body::None),
+    op("albums", false, Verb::Post, "/albums", Id::No, &[], Body::Form(&["album-ids"])),
     op("search", false, Verb::Get, "/search", Id::No, &["text", "type", "page"], Body::None),
     op("genres", false, Verb::Get, "/genres", Id::No, &[], Body::None),
     op("wave_settings", false, Verb::Get, "/rotor/wave/settings", Id::No, &["language"], Body::None),
@@ -968,6 +973,29 @@ mod tests {
             assert!(media_url_ok(&url), "{url}");
             let head = fetch_media(&url).await.unwrap();
             println!("track url ok, mp3 {} bytes, starts {:?}", head.len(), &head[..3]);
+        });
+    }
+
+    /// «Радар новинок» на настоящем API (только чтение): cargo test --lib live_radar -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn live_radar() {
+        tauri::async_runtime::block_on(async {
+            let q = HashMap::from([("count".to_string(), "60".to_string())]);
+            let nr: serde_json::Value = serde_json::from_str(&run_op(false, "new_releases".into(), None, Some(q), None, None).await.unwrap()).unwrap();
+            let items = nr.get("newReleases").and_then(|v| v.as_array()).expect("newReleases");
+            let ids: Vec<String> = items.iter().take(5).filter_map(|x| x.pointer("/album/id")).map(|v| v.to_string().trim_matches('"').to_string()).collect();
+            println!("new_releases ok: {} items, first {:?}", items.len(), ids);
+            let form = HashMap::from([("album-ids".to_string(), ids.join(","))]);
+            let al: serde_json::Value = serde_json::from_str(&run_op(false, "albums".into(), None, None, Some(form), None).await.unwrap()).unwrap();
+            for a in al.pointer("/result").and_then(|v| v.as_array()).expect("albums") {
+                println!("  {} | {} | type={} release={} tracks={} cover={}", a["id"], a["title"], a["type"], a["releaseDate"], a["trackCount"], a["coverUri"]);
+            }
+            // «Моя волна по жанру» в поиске (search.js → genreMatch): есть ли такие жанры у Яндекса
+            let g = run_op(false, "genres".into(), None, None, None, None).await.unwrap().to_lowercase();
+            for w in ["phonk", "фонк", "synthwave", "lofi"] {
+                println!("genre «{w}»: {}", if g.contains(w) { "есть" } else { "нет" });
+            }
         });
     }
 

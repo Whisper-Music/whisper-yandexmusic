@@ -115,34 +115,18 @@ class MediaService : Service() {
   }
 
   // Отключили наушники / машину: пауза — всегда, а не только когда последнее «что играет» говорит «играю» (посреди
-  // переключения трека страница сообщает «не играет», и пауза терялась — трек включался уже на динамике). Пока
-  // страница ставит паузу (это доли секунды — а в фоне и дольше), звук на динамик не выпускаем: музыкальный поток
-  // на мгновение глушится и через 1,5 с возвращается как был. И ещё 3 с не слушаем «играть» от устройств: часть
-  // гарнитур и магнитол при отключении шлёт его сама — музыка включалась на пару секунд.
+  // переключения трека страница сообщает «не играет», и пауза терялась — трек включался уже на динамике). И ещё 3 с
+  // не слушаем «играть» от устройств: часть гарнитур и магнитол при отключении шлёт его сама — музыка включалась на
+  // пару секунд. Системный звук музыки здесь больше не глушим: при отключении Bluetooth глушение уходило машине
+  // (громкость Bluetooth), а возвращался звук уже динамику телефона — после повторного подключения трек в машине
+  // играл в тишину, пока Bluetooth не переподключат.
   private var noisyAt = 0L
-  private var mutedByUs = false
   private val noisy = object : BroadcastReceiver() {
     override fun onReceive(c: Context?, i: Intent?) {
       if (i?.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
       noisyAt = System.currentTimeMillis()
-      muteBriefly()
       act("pause", 0, "noisy")
     }
-  }
-  private fun muteBriefly() {
-    val am = getSystemService(AudioManager::class.java) ?: return
-    try {
-      if (!mutedByUs && !am.isStreamMute(AudioManager.STREAM_MUSIC)) {
-        am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
-        mutedByUs = true
-      }
-    } catch (_: Exception) {}
-    main.postDelayed({
-      if (mutedByUs) {
-        try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) } catch (_: Exception) {}
-        mutedByUs = false
-      }
-    }, 1500)
   }
   /** «Играть» от устройства сразу после его отключения — не выполнять (кнопки в уведомлении — можно). */
   private fun blockedAfterNoisy(a: String, src: String) =
