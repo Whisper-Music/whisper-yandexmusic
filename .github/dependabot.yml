@@ -12,6 +12,13 @@ updates:
     groups:
       rust-minor:
         update-types: [minor, patch]
+    ignore:
+      # windows — та же версия, что у Tauri (webview2-com): ICoreWebView2 и PWSTR из разных версий крейта несовместимы
+      # («no method cast», «expected PWSTR»). Обновляется вместе с Tauri, вручную.
+      - dependency-name: windows
+      # symphonia 0.6 — новый API декодирования (нет SampleBuffer, DecoderOptions, probe): переход — отдельная работа
+      - dependency-name: symphonia
+        versions: [">=0.6"]
 
   # npm: сборка и тесты (Tauri CLI, Playwright) — в само приложение не попадают
   - package-ecosystem: npm
@@ -22,6 +29,11 @@ updates:
     groups:
       npm-minor:
         update-types: [minor, patch]
+    ignore:
+      # JS-плагин — та же major.minor, что у крейта tauri-plugin-http (Cargo.lock), иначе tauri build не соберёт установщик.
+      # Обновляется вместе с крейтом, вручную (в package.json — «~»)
+      - dependency-name: "@tauri-apps/plugin-http"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   # GitHub Actions: закреплены по SHA (в комментарии — версия), Dependabot обновляет и SHA, и комментарий
   - package-ecosystem: github-actions

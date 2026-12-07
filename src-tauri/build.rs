@@ -246,11 +246,29 @@ fn check_frontend() {
     }
 }
 
+// Манифест Windows (Common Controls v6) — тот же, что tauri-build ставит по умолчанию (windows-app-manifest.xml), но
+// встраивает его линкер, и не только в программу, а во всё, что собирает крейт, — в том числе в тестовый exe. Без него
+// cargo test на Windows падает ещё до запуска с 0xc0000139 STATUS_ENTRYPOINT_NOT_FOUND: rfd 0.17 (диалоги,
+// tauri-plugin-dialog) берёт функции comctl32, которых без v6 нет. Так же сделано в ядре (src/core/rust/check).
+// Сам tauri-build манифест тогда не ставит — иначе в exe их было бы два.
+fn windows_manifest() -> bool {
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    if os != "windows" || env != "msvc" {
+        return false;
+    }
+    println!("cargo:rerun-if-changed=windows-app-manifest.xml");
+    let m = std::path::Path::new(&std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("windows-app-manifest.xml");
+    println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
+    println!("cargo:rustc-link-arg=/MANIFESTINPUT:{}", m.display());
+    true
+}
+
 fn main() {
     check_frontend();
-    tauri_build::try_build(
-        tauri_build::Attributes::new()
-            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
-    )
-    .expect("failed to run tauri-build");
+    let mut attrs = tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS));
+    if windows_manifest() {
+        attrs = attrs.windows_attributes(tauri_build::WindowsAttributes::new_without_app_manifest());
+    }
+    tauri_build::try_build(attrs).expect("failed to run tauri-build");
 }

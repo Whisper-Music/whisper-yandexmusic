@@ -26,9 +26,9 @@ serde_json = "1"
 tauri-plugin-http = "2"
 md5 = "0.8.1"
 keyring = "3"
-getrandom = "0.3"
+getrandom = "0.4"
 # контрольная сумма yt-dlp при установке (linkdl.rs); sha2 уже есть в сборке через Tauri
-sha2 = "0.10"
+sha2 = "0.11"
 # семафор для тяжёлых загрузок (net.rs::heavy_slot) и пауза перед повтором запроса (lyrics.rs); tokio уже есть в сборке через Tauri
 tokio = { version = "1", default-features = false, features = ["sync", "time"] }
 # ссылки whisper://room/КОД — приглашения в комнату «Слушать вместе» (deeplink.rs)
