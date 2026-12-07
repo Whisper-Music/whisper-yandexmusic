@@ -13,10 +13,10 @@
     "test:web:update": "playwright test -c tests/web/playwright.config.mjs --update-snapshots"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@tauri-apps/cli": "^2"
   },
   "dependencies": {
-    "@tauri-apps/plugin-http": "^2.8.0"
+    "@tauri-apps/plugin-http": "^2.10.0"
   }
 }
