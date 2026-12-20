@@ -681,7 +681,7 @@ trusted-types default whisper-raw` (то же правило — в CSP брау
   разрешение — PERMISSIONS (plugins.rs), PERMS (plugins.js), docs.
 
 ### iPhone (iOS)
-- Собирается только на macOS — в CI: `.github/workflows/ios.yml` (macos-15, вручную / ветка `ios` / тег): `tauri ios init --ci`
+- Собирается только на macOS — в CI: job `ios` в `.github/workflows/release.yml` (macos-15, вместе с выпуском): `tauri ios init --ci`
   → значки → `scripts/ios-plist.sh` → `tauri ios build --no-sign` → **.ipa без подписи** (ставит SideStore / AltStore;
   бесплатный Apple ID — 7 дней). `gen/apple` в git нет. Свои настройки — `tauri.ios.conf.json`, `Info.ios.plist`.
 - Нативное — Swift-плагин `src-tauri/plugins/whisper-ios` (на остальных системах пустой): AVAudioSession «playback» (фон),

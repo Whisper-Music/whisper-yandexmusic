@@ -1,5 +1,6 @@
 name: release
-# Запуск: вручную (Actions → release → Run workflow) или тегом vX.Y.Z.
+# Запуск: вручную (Actions → release → Run workflow) или тегом vX.Y.Z. Собирает всё в один черновик выпуска:
+# Windows (x64, x86), Linux, Android (APK) и iPhone (.ipa).
 # Когда публикуешь черновик выпуска, GitHub сам создаёт тег vX.Y.Z — и это тоже «push тега». Такой запуск
 # ничего не собирает (выпуск уже опубликован) и завершается без ошибки, см. guard.
 on:
@@ -221,6 +222,102 @@ jobs:
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --title "Yandex Music Whisper Edition $tag" --notes "Что нового — смотри коммиты."
           gh release upload "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+
+  # iPhone: .ipa без подписи — его подписывает и ставит SideStore / AltStore / Sideloadly бесплатным Apple ID
+  # (так приложение живёт 7 дней, потом SideStore продлевает). Собрать под iOS можно только на macOS — здесь это
+  # бесплатная macOS-машина GitHub (у публичного репозитория минуты не считаются). Как и APK, ждёт build и
+  # докладывает файл в тот же черновик (apkupdate.rs на iPhone находит его и предлагает скачать).
+  # gen/apple в git нет: проект Xcode каждый раз создаёт `tauri ios init` по tauri.conf.json + tauri.ios.conf.json,
+  # Info.ios.plist (фоновая музыка, ссылки whisper://) дописывает scripts/ios-plist.sh.
+  ios:
+    needs: [guard, build]
+    if: needs.guard.outputs.skip != 'true' && !cancelled()
+    runs-on: macos-15
+    timeout-minutes: 80
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { submodules: true }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable (ветка; версия Rust — toolchain ниже)
+        with:
+          toolchain: stable
+          targets: aarch64-apple-ios
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          key: ios
+
+      - name: Xcode и xcodegen
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          command -v xcodegen > /dev/null || brew install xcodegen
+
+      - run: npm ci
+
+      - name: Проект Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx tauri ios init --ci
+          # значки iPhone (AppIcon) — из того же рисунка, что у компьютера и Android
+          npx tauri icon src-tauri/icons/app-icon.png
+          bash scripts/ios-plist.sh
+
+      - name: Сборка (без подписи)
+        shell: bash
+        run: npx tauri ios build --target aarch64 --no-sign --ci
+
+      - name: .ipa
+        id: ipa
+        env:
+          VER: ${{ needs.guard.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="Yandex.Music.Whisper.Edition_${VER}_ios.ipa"
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' -print -quit || true)
+          if [ -n "$ipa" ]; then
+            cp "$ipa" "$out"
+          else
+            # нет .ipa (экспорт без подписи не во всех версиях CLI) — собираем сами из архива: Payload/Whisper.app → zip
+            app=$(find src-tauri/gen/apple/build -path '*.xcarchive/Products/Applications/*.app' -maxdepth 6 -print -quit)
+            [ -n "$app" ] || { echo "::error::нет ни .ipa, ни .app в архиве"; exit 1; }
+            rm -rf Payload && mkdir Payload && cp -R "$app" Payload/
+            /usr/bin/zip -qry "$out" Payload
+          fi
+          # проверка: внутри приложение и фоновая музыка в Info.plist
+          unzip -l "$out" | grep -q 'Payload/.*\.app/Info.plist'
+          tmp=$(mktemp -d) && unzip -q "$out" -d "$tmp"
+          /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$tmp"/Payload/*.app/Info.plist | grep -q audio \
+            || { echo "::error::в Info.plist нет UIBackgroundModes=audio — в фоне музыка замолчит"; exit 1; }
+          ls -l "$out"
+          echo "file=$out" >> "$GITHUB_OUTPUT"
+
+      - name: Подтвердить происхождение .ipa
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.ipa.outputs.file }}
+
+      - name: .ipa в выпуск
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ needs.guard.outputs.version }}
+          FILE: ${{ steps.ipa.outputs.file }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VER"
+          # черновик обычно уже создан сборкой для компьютера; если она упала целиком — создаём сами
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --title "Yandex Music Whisper Edition $tag" --notes "Что нового — смотри коммиты."
+          gh release upload "$tag" "$FILE" --repo "$GITHUB_REPOSITORY" --clobber
 
   # SBOM — состав сборки: все Rust-зависимости (крейты, версии, лицензии, хэши из Cargo.lock) в формате CycloneDX.
   # Кладётся в выпуск файлом …_sbom.cdx.json и тоже получает подтверждение происхождения. Фронтенд — без

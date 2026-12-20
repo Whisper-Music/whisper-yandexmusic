@@ -1,21 +1,21 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&height=230&section=header&text=Whisper&fontSize=80&fontColor=FFFFFF&fontAlignY=36&desc=%D0%BD%D0%B5%D0%BE%D1%84%D0%B8%D1%86%D0%B8%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%20%D0%BA%D0%BB%D0%B8%D0%B5%D0%BD%D1%82%20%D0%AF%D0%BD%D0%B4%D0%B5%D0%BA%D1%81%20%D0%9C%D1%83%D0%B7%D1%8B%D0%BA%D0%B8&descSize=18&descAlignY=56&descAlign=50&animation=fadeIn&color=0:1A0B2E,45:6D3FB8,80:C04BD8,100:F472B6" width="100%" alt="Whisper"/>
+<img src="https://raw.githubusercontent.com/Whisper-Music/whisper-yandexmusic/main/docs/readme/header-client.svg" width="100%" alt="Whisper"/>
 
 <img src="docs/brand/logo.svg" width="96" alt="Логотип Whisper Edition"/>
 
-<img src="https://readme-typing-svg.demolab.com?font=Nunito&weight=600&size=20&duration=3200&pause=1000&color=F472B6&center=true&vCenter=true&width=600&height=45&lines=%D0%AF%D0%BD%D0%B4%D0%B5%D0%BA%D1%81%20%D0%9C%D1%83%D0%B7%D1%8B%D0%BA%D0%B0%2C%20%D0%BA%D0%B0%D0%BA%D0%BE%D0%B9%20%D0%BE%D0%BD%D0%B0%20%D0%BC%D0%BE%D0%B3%D0%BB%D0%B0%20%D0%B1%D1%8B%20%D0%B1%D1%8B%D1%82%D1%8C;%D0%A1%D0%B2%D0%BE%D0%B8%20%D1%82%D0%B5%D0%BC%D1%8B%2C%20%D0%B7%D0%B2%D1%83%D0%BA%20%D0%B8%20%D1%81%D1%82%D0%B0%D1%82%D0%B8%D1%81%D1%82%D0%B8%D0%BA%D0%B0;%D0%9B%D1%91%D0%B3%D0%BA%D0%B8%D0%B9%3A%2014%20%D0%9C%D0%91%20%D0%B2%D0%BC%D0%B5%D1%81%D1%82%D0%BE%20356;%D0%A1%D0%BB%D1%83%D1%88%D0%B0%D0%B9%20%D0%B2%D0%BC%D0%B5%D1%81%D1%82%D0%B5%20%D1%81%20%D0%B4%D1%80%D1%83%D0%B7%D1%8C%D1%8F%D0%BC%D0%B8" alt="Яндекс Музыка, какой она могла бы быть"/>
+<img src="https://readme-typing-svg.demolab.com?font=Nunito&weight=600&size=20&duration=3200&pause=1000&color=FFFFFF&center=true&vCenter=true&width=600&height=45&lines=%D0%AF%D0%BD%D0%B4%D0%B5%D0%BA%D1%81%20%D0%9C%D1%83%D0%B7%D1%8B%D0%BA%D0%B0%2C%20%D0%BA%D0%B0%D0%BA%D0%BE%D0%B9%20%D0%BE%D0%BD%D0%B0%20%D0%BC%D0%BE%D0%B3%D0%BB%D0%B0%20%D0%B1%D1%8B%20%D0%B1%D1%8B%D1%82%D1%8C;%D0%A1%D0%B2%D0%BE%D0%B8%20%D1%82%D0%B5%D0%BC%D1%8B%2C%20%D0%B7%D0%B2%D1%83%D0%BA%20%D0%B8%20%D1%81%D1%82%D0%B0%D1%82%D0%B8%D1%81%D1%82%D0%B8%D0%BA%D0%B0;%D0%9B%D1%91%D0%B3%D0%BA%D0%B8%D0%B9%3A%2014%20%D0%9C%D0%91%20%D0%B2%D0%BC%D0%B5%D1%81%D1%82%D0%BE%20356;%D0%A1%D0%BB%D1%83%D1%88%D0%B0%D0%B9%20%D0%B2%D0%BC%D0%B5%D1%81%D1%82%D0%B5%20%D1%81%20%D0%B4%D1%80%D1%83%D0%B7%D1%8C%D1%8F%D0%BC%D0%B8" alt="Яндекс Музыка, какой она могла бы быть"/>
 
-<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Whisper-Music/YandexMusic-WhisperEdition?style=for-the-badge&label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&labelColor=1A0B2E&color=6D3FB8" alt="версия"/></a>
-<a href="../../releases"><img src="https://img.shields.io/github/downloads/Whisper-Music/YandexMusic-WhisperEdition/total?style=for-the-badge&label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9&labelColor=1A0B2E&color=C04BD8" alt="скачиваний"/></a>
-<img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-6D3FB8?style=for-the-badge&labelColor=1A0B2E&logo=windows&logoColor=A970FF" alt="Windows 10 и 11"/>
-<img src="https://img.shields.io/badge/Linux-%D0%B8%D0%B7%20%D0%B8%D1%81%D1%85%D0%BE%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2-C04BD8?style=for-the-badge&labelColor=1A0B2E&logo=linux&logoColor=F472B6" alt="Linux"/>
-<img src="https://img.shields.io/badge/%D0%A2%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD-Android%20%C2%B7%20iPhone-6D3FB8?style=for-the-badge&labelColor=1A0B2E&logo=android&logoColor=A970FF" alt="Android и iPhone"/>
-<a href="LICENSE"><img src="https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-PolyForm%20NC-6D3FB8?style=for-the-badge&labelColor=1A0B2E" alt="лицензия"/></a>
+<a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Whisper-Music/YandexMusic-WhisperEdition?style=for-the-badge&label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&labelColor=000000&color=232424" alt="версия"/></a>
+<a href="../../releases"><img src="https://img.shields.io/github/downloads/Whisper-Music/YandexMusic-WhisperEdition/total?style=for-the-badge&label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9&labelColor=000000&color=222222" alt="скачиваний"/></a>
+<img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-232424?style=for-the-badge&labelColor=000000&logo=windows&logoColor=D2CBCB" alt="Windows 10 и 11"/>
+<img src="https://img.shields.io/badge/Linux-%D0%B8%D0%B7%20%D0%B8%D1%81%D1%85%D0%BE%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2-222222?style=for-the-badge&labelColor=000000&logo=linux&logoColor=FFFFFF" alt="Linux"/>
+<img src="https://img.shields.io/badge/%D0%A2%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD-Android%20%C2%B7%20iPhone-232424?style=for-the-badge&labelColor=000000&logo=android&logoColor=D2CBCB" alt="Android и iPhone"/>
+<a href="LICENSE"><img src="https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-PolyForm%20NC-232424?style=for-the-badge&labelColor=000000" alt="лицензия"/></a>
 
 <br><br>
 
-<a href="../../releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20%20%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20%D0%B4%D0%BB%D1%8F%20Windows-F472B6?style=for-the-badge&labelColor=1A0B2E" alt="Скачать для Windows"/></a>
+<a href="../../releases/latest"><img src="https://img.shields.io/badge/%E2%AC%87%20%20%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20%D0%B4%D0%BB%D1%8F%20Windows-FFFFFF?style=for-the-badge&labelColor=000000" alt="Скачать для Windows"/></a>
 
 <br><br>
 
@@ -32,7 +32,7 @@
 
 <br>
 
-<img src="https://capsule-render.vercel.app/api?type=rect&height=2&color=0:6D3FB8,50:C04BD8,100:F472B6" width="100%"/>
+<img src="https://raw.githubusercontent.com/Whisper-Music/whisper-yandexmusic/main/docs/readme/divider.svg" width="100%"/>
 
 <a id="diff"></a>
 <h3 align="center">💜 Чем отличается</h3>
@@ -54,7 +54,7 @@
 
 <br>
 
-<img src="https://capsule-render.vercel.app/api?type=rect&height=2&color=0:6D3FB8,50:C04BD8,100:F472B6" width="100%"/>
+<img src="https://raw.githubusercontent.com/Whisper-Music/whisper-yandexmusic/main/docs/readme/divider.svg" width="100%"/>
 
 <a id="numbers"></a>
 <h3 align="center">📊 Цифры</h3>
@@ -92,7 +92,7 @@
 
 <br>
 
-<img src="https://capsule-render.vercel.app/api?type=rect&height=2&color=0:6D3FB8,50:C04BD8,100:F472B6" width="100%"/>
+<img src="https://raw.githubusercontent.com/Whisper-Music/whisper-yandexmusic/main/docs/readme/divider.svg" width="100%"/>
 
 <a id="features"></a>
 <h3 align="center">🌸 Возможности</h3>
@@ -195,7 +195,7 @@
 
 <br>
 
-<img src="https://capsule-render.vercel.app/api?type=rect&height=2&color=0:6D3FB8,50:C04BD8,100:F472B6" width="100%"/>
+<img src="https://raw.githubusercontent.com/Whisper-Music/whisper-yandexmusic/main/docs/readme/divider.svg" width="100%"/>
 
 <a id="themes"></a>
 <h3 align="center">🎭 Темы</h3>
@@ -233,7 +233,7 @@
 
 <br>
 
-<img src="https://capsule-render.vercel.app/api?type=rect&height=2&color=0:6D3FB8,50:C04BD8,100:F472B6" width="100%"/>
+<img src="https://raw.githubusercontent.com/Whisper-Music/whisper-yandexmusic/main/docs/readme/divider.svg" width="100%"/>
 
 <a id="install"></a>
 <h3 align="center">📦 Установка</h3>
@@ -304,12 +304,12 @@ sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl xdotool
 
 <br>
 
-<img src="https://capsule-render.vercel.app/api?type=rect&height=2&color=0:6D3FB8,50:C04BD8,100:F472B6" width="100%"/>
+<img src="https://raw.githubusercontent.com/Whisper-Music/whisper-yandexmusic/main/docs/readme/divider.svg" width="100%"/>
 
 <h3 align="center">🧩 Под капотом</h3>
 
 <p align="center">
-<img src="https://img.shields.io/badge/Tauri-24C8DB?style=flat-square&logo=tauri&logoColor=white"/> <img src="https://img.shields.io/badge/Rust-B7410E?style=flat-square&logo=rust&logoColor=white"/> <img src="https://img.shields.io/badge/JavaScript-6D3FB8?style=flat-square&logo=javascript&logoColor=white"/>
+<img src="https://img.shields.io/badge/Tauri-24C8DB?style=flat-square&logo=tauri&logoColor=white"/> <img src="https://img.shields.io/badge/Rust-B7410E?style=flat-square&logo=rust&logoColor=white"/> <img src="https://img.shields.io/badge/JavaScript-232424?style=flat-square&logo=javascript&logoColor=white"/>
 </p>
 
 <p align="center"><sub>Tauri 2 и Rust, системный WebView, чистый JS/CSS без сборщика.<br>
@@ -328,4 +328,4 @@ sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl xdotool
 <sub>Лицензия — <b>PolyForm Noncommercial</b>, подробнее в <a href="LICENSE">LICENSE</a>.</sub>
 </p>
 
-<img src="https://capsule-render.vercel.app/api?type=waving&height=120&section=footer&color=0:F472B6,20:C04BD8,55:6D3FB8,100:1A0B2E" width="100%"/>
+<img src="https://raw.githubusercontent.com/Whisper-Music/whisper-yandexmusic/main/docs/readme/footer.svg" width="100%"/>
