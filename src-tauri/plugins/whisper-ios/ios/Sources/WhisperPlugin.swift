@@ -10,7 +10,6 @@
 import AVFoundation
 import MediaPlayer
 import Network
-import SwiftRS
 import Tauri
 import UIKit
 import WebKit
