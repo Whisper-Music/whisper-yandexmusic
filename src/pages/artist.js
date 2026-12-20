@@ -8,7 +8,7 @@ import { suspectOffline } from "../app/offline.js";
 import { pinKey } from "../app/pins.js";
 import { dlSetup } from "../library/downloads.js";
 import { offlineNote, offlinePick } from "./likes.js";
-import { fmtInt, plRu } from "./stats.js";
+import { fmtHM, fmtInt, plRu } from "./stats.js";
 const $ = (s) => document.querySelector(s);
 
 const artistCache = new Map();          // не больше 40 артистов в памяти: самый давний вылетает
@@ -44,6 +44,54 @@ function showLastAlbum(a) {
   el.hidden = false;
 }
 
+// «Любимое» под последним релизом: сколько треков автора ты слушал (статистика прослушиваний — listenstats.js; там же
+// отметка, что трек играл в «Моей волне») и сколько их в лайках. Щелчок — эти треки списком, самые слушанные сверху.
+// Отдельная плитка #artFav под последним релизом; у неё класс lastAlbum — оформление стилей и тем то же.
+async function artistFav(id) {
+  const key = String(id), byId = new Map();
+  for (const t of window.likes?.tracks || []) {
+    if (t?.artists?.some((a) => String(a.id) === key)) byId.set(String(t.id), { track: t, liked: true, plays: 0, ms: 0, wave: false });
+  }
+  let heard = [];
+  try { heard = (await window.lstatsArtist?.(id)) || []; } catch {}
+  for (const h of heard) {
+    const x = byId.get(h.id);
+    if (x) Object.assign(x, { plays: h.plays, ms: h.ms, wave: h.wave });
+    else byId.set(h.id, { track: h.track, liked: false, plays: h.plays, ms: h.ms, wave: h.wave });
+  }
+  const list = [...byId.values()].sort((a, b) => b.plays - a.plays || b.ms - a.ms || b.liked - a.liked);
+  return { list, heard: heard.length, wave: heard.filter((h) => h.wave).length, liked: list.filter((x) => x.liked).length,
+    ms: heard.reduce((s, h) => s + h.ms, 0) };
+}
+function showFav(id, name, f) {
+  const box = $("#artFav");
+  box.hidden = true;
+  if (!f.list.length) return;
+  box.title = "Показать эти треки";
+  const n = f.list.length;
+  box.innerHTML = `<small>Любимое</small><b></b><div class="favparts"></div>`;
+  box.querySelector("b").textContent = `${n} ${plRu(n, "трек", "трека", "треков")}`;
+  const parts = box.querySelector(".favparts");
+  // каждая часть — свой текст (i18n.js переводит узел целиком)
+  const part = (t) => { const s = document.createElement("span"); s.textContent = t; parts.append(s); };
+  if (f.heard) part(`прослушано — ${f.heard}`);
+  if (f.wave) part(`в «Моей волне» — ${f.wave}`);
+  if (f.liked) part(`в лайках — ${f.liked}`);
+  if (f.ms >= 60000) part(fmtHM(f.ms));
+  box.onclick = () => navigate(() => showArtistFav(id, name));
+  box.hidden = false;
+}
+// список «Любимого» у автора: те же треки, что посчитаны в плашке
+async function showArtistFav(id, name) {
+  const my = ++nav;
+  setHead({ title: name || "Артист", back: true, sub: (el) => { el.textContent = "Любимое — прослушанное и лайки"; } });
+  setActive(null, "artist"); resetView();
+  const f = await artistFav(id);
+  if (my !== nav) return;
+  renderList(f.list.map((x) => x.track));
+  $("#status").textContent = f.list.length ? "" : "Пока пусто";
+}
+
 async function showArtist(id, tab = "tracks") {
   const my = ++nav;
   setHead({ title: "Загрузка…", back: true }); setActive(null, "artist"); renderTabs(pinKey("artist", id)); resetView();
@@ -65,7 +113,10 @@ async function showArtist(id, tab = "tracks") {
     if (tab === "albums") {
       renderAlbums(albums);
       $("#status").textContent = albums.length ? "" : "Альбомов нет";
-    } else if (albums.length) showLastAlbum(albums[0]);
+    } else {
+      if (albums.length) showLastAlbum(albums[0]);
+      artistFav(id).then((f) => { if (my === nav) showFav(id, name, f); }).catch(() => {});
+    }
   }).catch(async (e) => {
     // вкладка «Треки» сама разберётся в loadMore; на «Альбомах» сеть нужна только здесь
     if (tab === "albums" && isNetErr(e) && (await suspectOffline()) && my === nav) showArtist(id, tab);

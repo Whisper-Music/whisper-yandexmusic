@@ -134,7 +134,7 @@
 :root[data-style="lolitta"] #likes { --ic: var(--i-heart); }
 :root[data-style="lolitta"] #statsBtn { --ic: var(--i-stats); }
 :root[data-style="lolitta"] #settingsBtn { --ic: var(--i-gear); }
-:root[data-style="lolitta"] #studioBtn { --ic: var(--ly-i-studio); }
+:root[data-style="lolitta"] .plugnav { --ic: var(--ly-i-plug); }
 :root[data-style="lolitta"] #friendsBtn { --ic: var(--ly-i-friends); }
 :root[data-style="lolitta"] #radarBtn { --ic: var(--ly-i-radar); }
 :root[data-style="lolitta"] #profile { --ic: var(--i-user); }

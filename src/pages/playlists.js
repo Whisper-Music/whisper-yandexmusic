@@ -448,7 +448,7 @@ $("#plRecsMore").onclick = () => curPl && plLoadRecs(curPl, nav);
 
 // номера строк страницы → номера в плейлисте Яндекса (свои треки — -1); ставит plRenderTracks
 let plMap = null;
-// studio.js дочитал свои треки с диска — открытый плейлист перерисовать, чтобы они появились
+// owntracks.js дочитал свои треки с диска — открытый плейлист перерисовать, чтобы они появились
 window.plLocalRefresh = () => { if (curPl && PL.full.get(curPl) && !$("#plBar").hidden) plRenderTracks(); };
 // свой трек Яндекс не переставит: вместо ручки — пустое место той же ширины
 function plGripOff() {

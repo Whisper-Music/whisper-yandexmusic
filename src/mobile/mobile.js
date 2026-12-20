@@ -4,11 +4,16 @@
 // Здесь — только то, что нужно ДО main.js и en.js (признак, invoke, отступы, «Назад», словарь «как на компьютере»);
 // остальное для телефона — ES-модули mobile/*.js, их запускает mobile/start.js (window.mobileStart).
 (() => {
-  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") && !window.__WEB__;
+  const ua = navigator.userAgent || "";
+  // iPad с iPadOS 13+ представляется компьютером Mac — узнаём его по сенсорному экрану
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1 && !!window.__TAURI__);
+  const mobile = (/Android/i.test(ua) || ios) && !window.__WEB__;
   window.isMobile = mobile;
+  window.isIOS = mobile && ios;
   if (!mobile) return;
   const root = document.documentElement;
   root.classList.add("mobile");
+  if (ios) root.classList.add("ios");
 
   // Команд только для компьютера (трей, кнопки окна, WASAPI, мини-плеер…) в мобильной сборке нет (lib.rs, cfg(desktop)).
   // Тех, что страница зовёт сама при запуске и не ждёт ответа, — тихо «выполняем» здесь, чтобы не сыпались ошибки.
@@ -45,7 +50,19 @@
   };
   window.whisperInsets = insets;
   const askInsets = () => { try { if (window.WhisperAndroid) insets(window.WhisperAndroid.insets()); } catch {} };
-  if (window.WhisperAndroid) askInsets(); else insets("24,0,0,0");
+  // iPhone: WKWebView отдаёт env(safe-area-inset-*) честно (чёлка, Dynamic Island, полоса «Домой») —
+  // отступы берёт CSS (mobile/styles/08-ios.css), сюда числа не нужны
+  if (window.WhisperAndroid) askInsets(); else if (!ios) insets("24,0,0,0");
+
+  // iPhone: мост как у Android (WhisperAndroid.media) — Swift-плагин whisper-ios (src-tauri/plugins/whisper-ios).
+  // «Назад» — свайпом от левого края (mobile/ios.js), кнопок «Назад» у iPhone нет
+  if (ios) {
+    const call = (cmd, args) => { try { window.__TAURI__?.core?.invoke("plugin:whisper-ios|" + cmd, args)?.catch?.(() => {}); } catch {} };
+    window.WhisperIOS = {
+      media: (json) => call("media", { json: String(json) }),
+      haptic: (kind) => call("haptic", { kind: kind || "light" }),
+    };
+  }
   window.addEventListener("resize", askInsets);
   // всё остальное для телефона — mobile/start.js (window.mobileStart): слушатель ставим здесь, раньше всех, чтобы
   // порядок был прежним — раньше обработчиков DOMContentLoaded у i18n.js, layout.js и стартовой страницы (login.js)

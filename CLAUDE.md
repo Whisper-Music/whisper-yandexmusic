@@ -28,7 +28,7 @@ WebKitGTK в Linux). Фронтенд — **чистый JS/CSS/HTML без сб
   `look/`, `library/`, `settings/`, `mobile/`, `web/`, `windows/`), а не дописка в чужой большой файл. `main.js` — только общее
   состояние и запуск. Ядро `src/core` — только общее для всех приложений Whisper, правится отдельным коммитом в whisper-core.
 - **Размер.** Файл перерос ~500 строк JS или ~400 строк CSS, или в нём смешались разные темы — дели по разделам: рядом файлом
-  с понятным именем (`cli.js` + `cli-eggs.js`, `studio.js` + `studioshare.js` + `studioinfo.js`) или папкой с нумерацией
+  с понятным именем (`cli.js` + `cli-eggs.js`, `owntracks.js` + `ownshare.js`) или папкой с нумерацией
   для CSS (`look/styles/`, `look/layout/`, `mobile/styles/`).
 - **Связи — через `import`/`export`** (правила — «Скрипты, модули и общее состояние»). Обратный `import` (A ↔ B) не заводи:
   то, что модулю-помощнику нужно от главного, тот отдаёт ему функцией настройки (`shareSetup({ … })`) или объектом (`cliKit`).
@@ -60,7 +60,7 @@ npm run tauri build    # как в CI: с .sig для latest.json — нужен
 - Проверка — три уровня (после правок — все, что задевают):
   * `node --check src/файл.js` — синтаксис (ES-модуль — копией в `.mjs`);
   * `scripts/smoke.ps1 -Build` — сборка и прогон в окне (WHISPER_PERF_AUTO=5, perf.js → `smoke()`): страницы, плеер,
-    меню, консоль, студия… В конце `smoke:errors нет`. Новая заметная возможность — добавь свою проверку в `smoke()`;
+    меню, консоль, песочница плагинов… В конце `smoke:errors нет`. Новая заметная возможность — добавь свою проверку в `smoke()`;
   * `npm run test:web` — Playwright (tests/web): приложение само открывает браузерную версию (WHISPER_PERF_AUTO=6,
     адрес — в файл WHISPER_WEB_URL, webmode.rs), тесты идут во вкладке Edge: запуск без ошибок, страницы, меню трека,
     снимки настроек в 4 встроенных стилях (`tests/web/app.spec.mjs-snapshots`, обои прячутся, плеер — маской).
@@ -97,15 +97,23 @@ src/                      фронтенд (без сборки, файлы от
                                       devprofile, transitions, prefetch, cache, plays
                             pages/    страницы: wave («Моя волна», станции), likes («Лайки», снимок, офлайн), playlists, search,
                                       artist (автор и альбом), artistprefs (лайк автора, «не рекомендовать»), stats («Статистика» по лайкам
-                                      + форматы чисел), listenstats, radar («Радар новинок»), studio(+info), pagecache
+                                      + форматы чисел), listenstats, radar («Радар новинок»), pagecache
                             look/     оформление: styles/ (01-base … 11-extras — бывший styles.css, см. «Прочее»), config (cfg, встроенные стили, applyCfg, возможности тем, вкладка «Оформление»),
-                                      colors («Тонкая настройка цветов»), bg (фон, видеообои, IDB), dynbg (динамический фон, палитра), lolitta
+                                      colors («Тонкая настройка цветов»), tone (день и ночь: одна кнопка — светлая пара тёмного
+                                      стиля или тёмная светлого; копии всех правил с перевёрнутой светлотой цветов в OKLab, DynCss
+                                      toneBase/toneCc после ccStyle, выбор — cfg.s[стиль].flip; кнопки #toneBtn в заголовке, #toneSet
+                                      в «Цветах и шрифте», пункт меню у последних стилей, Ctrl+K), dock (окна других программ у краёв, только Windows:
+                                      перетащил окно браузера/Telegram к краю — оно встаёт слева/справа/снизу, .app сжимается
+                                      отступами --dock-l/r/b на html.docked; Rust — dock.rs: хук SetWinEventHook в своём потоке,
+                                      событие dock-drag (курсор в CSS-пикселях), dock_attach/detach/layout/list/find, окна только
+                                      двигаются SetWindowPos (без SetParent и владельца — иначе Windows закрыла бы их вместе с
+                                      нашим окном), relayout из shell.rs на Moved/Resized; ym_dock { on, size, last }; #dockCard), bg (фон, видеообои, IDB), dynbg (динамический фон, палитра), bgtone (тон фона для тем: data-bg-tone / --bg-lum), обложка для CSS тем — --dyn-cover / --dyn-soft / --dyn-pix (48×48) / --dyn-pix2 (96×96) на <html> (dynbg.js), lolitta
                                       (украшения), theme*, themefx, themelib, themeguard, wmtworker, layout, panels, mascot, dust, imgview,
                                       uifont, cli
                             settings/ настройки и служебное: tabs (вкладки настроек), setpage, details, backup, hotkeys, keynav, notify,
                                       update, traymini, tmenu, errinfo, errlog
                             library/  свои треки и выгрузки: downloads (скачанное, «Скачать альбом/лайки», папка загрузок),
-                                      share, dropin, linkadd, linkalbum (альбом по ссылке), libsync, listexport,
+                                      owntracks (свои треки), ownshare («Поделиться через архив»), share, dropin, linkadd, linkalbum (альбом по ссылке), libsync, listexport,
                                       pllocal (свои треки в плейлисте Яндекса: localStorage ym_pl_local { uid: { kind:
                                       [{ id: studio-…, at }] } }; playlists.js вставляет их между треками Яндекса —
                                       plLocalMerge, у своих строк yIdx = -1: меню «Убрать из плейлиста», без перетаскивания)
@@ -218,8 +226,9 @@ src/                      фронтенд (без сборки, файлы от
                           «Волна по темпу и тональности» (st.match): edges.rs заодно считает tone.rs { bpm, bpm_sure, key, minor,
                           key_sure, camelot }; из ближайших 4 треков волны следующим ставится темп ±6 % (или ×2/½) и соседняя тональность
                           по Camelot (Whisper.queue.move); подходящего нет — порядок волны не трогается
-  cast.js                 вывод на телевизор (DLNA/UPnP; Rust — dlna.rs, только std + md5/getrandom): карточка #castCard
-                          «Подключение к телевизору» (Интеграции). Описание трека (DIDL): id элемента = ключ трека (с одинаковым
+  cast.js                 вывод на телевизор (DLNA/UPnP; Rust — dlna.rs, только std + md5/getrandom). Выбор устройства — ПЛАГИН
+                          «Телевизор» (whisper-plugins/plugins/tv — карточка в Интеграциях, разрешения «settings» и «cast»: window.cast.state/scan/pick/off, событие
+                          whisper:cast; плагин убрали или выключили — castOff). Описание трека (DIDL): id элемента = ключ трека (с одинаковым
                           id телевизоры через раз не обновляли экран), исполнитель, upnp:album, обложка — с нашего сервера
                           /c/<ключ>.jpg (https Яндекса телевизоры не открывают; Rust скачивает её сам), dlna:profileID JPEG_TN.
                           Очередь для пульта: через 3 с после старта и при смене очереди (Whisper «queue») — dlna_next
@@ -278,7 +287,7 @@ src/                      фронтенд (без сборки, файлы от
                           Сохранение — как у перетащенного файла: «Новый альбом в Whisper Archive» (drop_audio_archive, первый
                           создаёт альбом, остальные — в него; при лимите архива ждёт минуту) или «Все в «Лайки»»
                           (drop_audio_local с альбомом в meta). После нарезки — link_forget(token)
-  libsync.js              синхронизация своих треков (всё из студии: по ссылке, свои файлы, обрезки, замены) через
+  libsync.js              синхронизация своих треков (owntracks.js: по ссылке, свои файлы, обрезки, замены) через
                           Whisper Archive — на телефоне и другом ПК те же треки на тех же местах в «Лайках» (likedAt).
                           Сервер — /api/library/{service} (service = "yandex"; описание — docs/LIBRARY-SYNC.md в репозитории
                           архива), Rust — ядро whisper/library.rs (wa_lib_list, wa_lib_changes, upload_file/download_file) и
@@ -286,7 +295,7 @@ src/                      фронтенд (без сборки, файлы от
                           Порядок: забрать (since=rev) → применить → отправить пачками по 100 → догрузить файлы. Состояние —
                           localStorage ym_libsync { rev, sent, bad, uid } (в резервную копию НЕ попадает — backup.js SKIP),
                           выключатель #lsOn (ym_libsync_on) в #linkCard. Запуск: через 8 с после старта, window.libsyncPoke
-                          (studio.js после лайка, добавления, переименования, удаления) и раз в 5 минут
+                          (owntracks.js после лайка, добавления, переименования, удаления) и раз в 5 минут
   pagecache.js            карточка «Кэш страниц» там же: снимок «Лайков» (IndexedDB likes:v1 — main.js snapSave/likesSnap,
                           window.pageCache.info/clear): размер, возраст описаний, чтение с диска, как открылись «Лайки»
                           в последний раз (likesPerf: память / снимок / Яндекс), что в памяти (PL.full, artistCache)
@@ -315,25 +324,31 @@ src/                      фронтенд (без сборки, файлы от
                           localStorage ym_notify; по умолчанию — только когда окно свёрнуто или в фоне
   backup.js/.css          резервная копия .wbak (настройки, закреплённые, темы, фоны, статистика; токенов нет — список
                           исключений SECRET_RE/SKIP), автокопии настроек и восстановление; Настройки → Приложение
-  studio.js/.css          «Студия» (кнопка #studioBtn под «Настройками», страница #studioPage): обрезка трека без
-                          перекодирования (studio.rs режет mp3 по кадрам), «Мои версии» с номерами studio-<32 hex> — играют
-                          как скачанные (download::open_local → studio::open), лайк локальный (main.js isStudio/isLiked,
-                          window.studioLiked/studioToggleLike), в архив — archiveSave → studio_to_archive, «Поделиться» —
-                          свой приватный альбом + wa_album_share (ссылка-приглашение; ym_studio_shared). Лайкнутые версии
-                          видны в «Лайках» (main.js withStudioLikes — по времени лайка: likeTs от Яндекса / likedAt версии).
-                          Выключается в Настройки → Приложение (ym_studio_on, класс html.no-studio). «Слушать вместе»:
-                          гостям — studio_room_cache (yandex.js roomCache), у гостя трек комнаты (_room) не ищется на диске.
-                          Прослушивание версии plays.js засчитывает исходнику (raw.studio.src). Своя ли версия — window.studioHas
-                          (чужая studio-… на диске не ищется). provider.localOnly (yandex.js) — ведущий делится версией сразу.
-                          Ссылка: /invite/{ключ}?to=version → сайт /s/v/{альбом}#k=… (выбор «в приложении / на сайте») →
-                          whisper://wa/{альбом}?k=… (deeplink.rs) → share.js → studioOpenShared → wa_invite_open (ядро: лайк альбома
-                          с cookie приглашения = доступ для ключа). Такие треки в плеере — «wa-<трек архива>» с waShared
-                          (main.js isShared: без лайка, плейлистов, скачивания; в комнату не раздаются)
-  studioshare.js          «Поделиться через архив» и открытие версии по ссылке (window.studioOpenShared); от studio.js
-                          получает toRaw/stopPreview через shareSetup (без обратного import)
-  studioinfo.js           сводка о треке в студии (loadInfo / paintInfo — карточка #stuInfo) и по звуку: studioAnalyze(AudioBuffer) → темп (BPM, автокорреляция
-                          огибающей атак), тональность (хрома + профили Крумхансла), громкость (RMS, пик); формат файла —
-                          studio_info (studio.rs: кодек, битрейт, VBR, частота, каналы, размер, с диска или с Яндекса)
+  owntracks.js            (library/) свои треки на диске (studio.rs, номера studio-<32 hex>): обрезки, свои файлы, по ссылке,
+                          замены. Играют как скачанные (download::open_local → studio::open), лайк локальный (player/like.js
+                          isStudio/isLiked, window.studioLiked/studioToggleLike), в архив — archiveSave → studio_to_archive,
+                          меню «⋯» своего трека («Поделиться через архив», «Переименовать…», «Сохранить файл…», «Удалить
+                          версию», у трека Яндекса — «Убрать свою замену»). Лайкнутые видны в «Лайках» (likes.js withStudioLikes —
+                          по времени лайка: likeTs от Яндекса / likedAt). window.studioAll/studioRemove/studioAdd/studioPlay/
+                          studioReload/studioReplacement/studioHas — для likes.js, dropin.js, libsync.js, player/core.js.
+                          Меняется список — событие whisper:owntracks (плагины с «library») и window.savedChanged.
+                          «Слушать вместе»: гостям — studio_room_cache (yandex.js roomCache), у гостя трек комнаты (_room) не ищется
+                          на диске. Прослушивание обрезки plays.js засчитывает исходнику (raw.studio.src). Своя ли версия —
+                          window.studioHas (чужая studio-… на диске не ищется). provider.localOnly (yandex.js) — ведущий делится сразу.
+                          Своя обложка: у треков с YouTube — из превью ролика (studio_cover_fetch качает i.ytimg.com
+                          maxresdefault/hqdefault), с SoundCloud — обложка из oEmbed (soundcloud.com/oembed → thumbnail_url
+                          на *.sndcdn.com, 500×500); квадрат из середины — холст здесь, studio_cover_save → <номер>.jpg,
+                          Item.cover = время); показывается через ymlocal://…/cover/<номер> (download::serve_local),
+                          window.studioCover(id) — для list.js cover, yandex.js, cast.js (байтами), плагинам — coverUrl.
+                          Делается само после запуска и при добавлении; нет превью — ym_cover_miss, повтор через неделю
+                          Редактор обрезки («Студия») — ПЛАГИН (репозиторий Whisper-Music/whisper-plugins, plugins/studio)
+  ownshare.js             (library/) «Поделиться через архив» — свой приватный альбом + wa_album_share (ym_studio_shared) — и
+                          открытие версии по ссылке (window.studioOpenShared); toRaw/stopPreview получает от owntracks.js через
+                          shareSetup. Ссылка: /invite/{ключ}?to=version → сайт /s/v/{альбом}#k=… → whisper://wa/{альбом}?k=…
+                          (deeplink.rs) → share.js → studioOpenShared → wa_invite_open (ядро: лайк альбома с cookie приглашения =
+                          доступ для ключа). Такие треки — «wa-<трек архива>» с waShared (isShared: без лайка, плейлистов,
+                          скачивания; в комнату не раздаются)
+  plugins.js/.css         (app/) ПЛАГИНЫ — см. «Плагины» ниже. unzip.js (app/) — общий разбор zip (плагины, look/userfonts.js)
   dropin.js/.css          перетаскивание в окно на ЛЮБОЙ странице (bg.rs → main.js bg-drop: .wmt → theme.js, трек → dropin.js,
                           картинка/видео → фон, вне настроек — с тостом). Трек: окно «Что сделать с треком» — поиск похожего
                           трека Яндекса (теги ID3/FLAC + имя файла, score); «В «Лайки»» / «Просто сохранить» (studio.rs
@@ -395,7 +410,8 @@ trusted-types default whisper-raw` (то же правило — в CSP брау
 - **Можно** `el.style.prop = …` / `el.style.setProperty(…)` из JS (CSSOM).
 - **Динамический CSS — только через `window.DynCss`** (main.js): `DynCss.set("ключ", cssText)` / `DynCss.remove("ключ")`.
   Это adoptedStyleSheets (или `<link>` на blob: в старом WebKitGTK); подключается после всех .css, после CSS тем,
-  а `ccStyle` («Тонкая настройка цветов») — всегда последним.
+  а `ccStyle` («Тонкая настройка цветов») — всегда последним из настроек; после него — только `toneBase`/`toneCc` (день и
+  ночь, look/tone.js: перекрашенные копии всего, что выше). `DynCss.watch(fn)` — узнать о каждой правке, `DynCss.entries()` — листы по порядку.
 - Страница **сама в сеть не ходит** (`connect-src` — только IPC). Все запросы — через Rust-команды (`invoke("ym_read", …)` и т. п.).
   Картинки — только с доменов Яндекса (`safeUrl()` в main.js).
 
@@ -488,7 +504,7 @@ trusted-types default whisper-raw` (то же правило — в CSP брау
   Интерфейс — Расположение (вид, сторона, время, закреплённые, «Вкладки настроек» #setTabsPos; свёрнутые боковая/нижняя
   панели в настройках не выбираются — только перетаскиванием края), Панели (#stuCard: «Скрывать закреплённые» #pinHideCard,
   список кнопок боковой панели — panels.js, ym_side; галочка в строке — стартовая страница, одна на список: localStorage
-  ym_start wave|likes|stats|studio, main.js → startPage()) | Визуализатор, Маскот, Язык, Меню трека (#tmCard, tmenu.js, ym_tmenu.
+  ym_start wave|likes|stats|radar|friends, main.js → startPage()) | Визуализатор, Маскот, Язык, Меню трека (#tmCard, tmenu.js, ym_tmenu.
   Системное меню WebView не показывается нигде, кроме полей ввода и выделенного текста; всё прочее в окне — общее pageMenu
   («Назад», «Настройки», последние стили); модуль со своим меню зовёт preventDefault. Правый щелчок по строке
   с .morebtn и по .player (#pMore) — меню у курсора (window.menuPoint перед щелчком по «⋯» → openMenu → menuAt в placeMenu),
@@ -515,9 +531,9 @@ trusted-types default whisper-raw` (то же правило — в CSP брау
   вкладку, прокрутить и подсветить настройку. Вкладки сверху или слева — `page.dataset.tabs`, localStorage `ym_set_tabs`.
   «Трей» (traymini.js): щелчок — меню или мини-плеер (ym_tray), цвет значка app|black|white|style (ym_tray_icon; картинку
   64×64 рисует страница на холсте → tray_icon в lib.rs; style — по --accent/--accent2, перерисовывается при их смене).
-  «Боковая панель»: кнопки «Статистика» (listenstats.js, ym_stats_btn, html.no-statsbtn) и «Студия» (studio.js,
-  ym_studio_on — по умолчанию ВЫКЛЮЧЕНА, включается только "1"). Интеграции — порядок см. выше (Whisper Archive вставляет core/archive.js первой, через kit.settingsCard в yandex.js),
-  «Подключение к телевизору» (#castCard). Карточки настроек плотные (setpage.css): пустые p.status/.dcnote места не занимают.
+  «Боковая панель»: кнопка «Статистика» (listenstats.js, ym_stats_btn, html.no-statsbtn); кнопки плагинов (.plugnav) — после
+  всех, пока плагин включён. Приложение — ещё и «Плагины» (#plugCard, app/plugins.js). Интеграции — порядок см. выше (Whisper Archive вставляет core/archive.js первой, через kit.settingsCard в yandex.js),
+  Discord, OBS. Карточки настроек плотные (setpage.css): пустые p.status/.dcnote места не занимают.
   «Кэш страниц» (#pageCacheCard) и «Скачивание треков» (#dlCard) — во вкладке «Данные».
 - Настройки оформления — `cfg` (localStorage `ym_cfg3`, `saveCfg()`, `applyCfg()`, `syncControls()`), значения стиля — `cfg.s[стиль]`.
   Отдельные модули хранят своё под своими ключами (`ym_font`, `ym_hotkeys`, …).
@@ -579,6 +595,105 @@ trusted-types default whisper-raw` (то же правило — в CSP брау
 - POST к серверу — только с `Origin` этого адреса и заголовком `X-Whisper: 1`; Host проверяется; команды `web_*` из
   вкладки не вызываются; bridge.html/mini.html/notifywin.html сервер не отдаёт.
 
+### Плагины (app/plugins.js, src-tauri/src/plugins.rs, репозиторий Whisper-Music/whisper-plugins)
+- Плагин — zip `.wplug`: `plugin.json` (id, name, version, author, description, permissions, entry, page { title, icon },
+  settings { tab, title, entry }) +
+  html/js/css/картинки (типы, имена и потолки — plugins.rs: ≤200 файлов, файл ≤10 МБ, всего ≤30 МБ). Ставится из файла
+  (#plugFile, перетаскивание → bg.js → window.plugDrop, bg_read kind "plugin") или из «Библиотеки плагинов» (#plugLib,
+  pluginlib_fetch: только index.json, dist/<id>.wplug, previews/<id>.png|jpg|webp ветки main). Разбор zip — в JS (unzip.js),
+  файлы base64 → plugin_check (окно «Установить плагин?» со списком разрешений, новые при обновлении помечены) →
+  plugin_install(files, source, granted) (app_data_dir/plugins/<id>/, список — plugins.json; .id.new → rename).
+  plugin_enable / plugin_remove / plugin_grant. **Разрешения — по частям:** в окне установки у каждого галочка; выданные —
+  Installed.granted (нет поля — старая установка, все запрошенные), поменять — «Разрешения…» в карточке «Плагины»
+  (plugin_grant → плагин перезапускается). Проверяет plugins.js (`can(p, perm)` / `has(fr, perm)`), плагину список
+  уходит событием "permissions" первым (SDK: Whisper.permissions / can). Без page / settings — нет страницы / карточки.
+  **Сайты:** plugin.json → network (https + имя, не IP/локальная сеть — plugins.rs net_origin, ≤8); каждый — разрешение
+  «net:https://сайт»; у плагина из файла по умолчанию выключены. Запрос — Whisper.net.fetch → plugins.js "net.fetch" →
+  plugin_fetch (Rust, сырое тело: заголовки x-plug-id/url/method/headers; ещё раз сверяет granted по plugins.json; без
+  cookies, redirect только на выданные сайты, запрещённые заголовки — header_ok; net.fetch: ≤4 МБ туда, ≤16 МБ обратно, 60 с,
+  ≤2 сразу; net.transfer — заголовок x-plug-large: ≤200 / 300 МБ, 15 мин, по одной, только после окна askTransfer)
+  → [u32 длина][JSON status/headers][тело]. DNS — netguard.rs (PublicOnly: все адреса имени — публичные, иначе отказ;
+  и для радио). Окно установки плагина не из библиотеки — предупреждение .plugwarn. Новые разрешения при обновлении и
+  сайты/радио при установке — выключены (askInstall).
+  **Сохранение на диск:** library.saveCut и library.saveAudio (готовое аудио: studio_save_audio, сырое тело + x-plug-id/x-meta;
+  Rust сверяет «library» по plugins.json, файл ≤150 МБ, у плагина ≤50 треков и ≤2 ГБ — source { site: "plugin", id }) —
+  только после окна «Сохранить трек?» (askSave: по одному; «Не спрашивать» — до перезапуска; 3 отказа — 10 минут тишины).
+  **Виджет на рабочем столе** (plugin.json `widget` { entry, width 80…600, height 40…600 }, разрешение «widget»): plugwin.rs —
+  окно «plugw-<id>» (plugwidget.html + windows/plugwidget.js/.css: полоска 18 px — перетащить/крестик, ниже iframe-песочница),
+  без рамки, прозрачное, always_on_bottom, на всех рабочих столах, без панели задач; в Windows владелец окна — Progman
+  (own_by_desktop: Win+D не прячет); место — plugins/widgets.json. Показан по умолчанию; убранные — ym_plug_widgets_off (кнопка
+  в карточке «Плагины», крестик на виджете → plugw-closed). Пропал сам (перезапуск Проводника) — «plugw-lost», открывается заново. wplug отдаёт окну виджета только его плагин (lib.rs → serve(only)). Сообщения: plugw_up (id — по
+  метке окна) → событие «plugw-up» главному окну → plugins.js onMsg; ответы — plugw_down → «plugw-down». В виджете — только
+  WIDGET_API (без окон приложения и двоичных данных). Окно — в списке capabilities tauri.conf.json («plugwidget»): без него
+  у окна нет прав, и оно пустое; и в lib.rs → nav_allowed (окно с новой меткой иначе не загрузит даже свою страницу). Уровни звука — player.levels → событие "levels" (24 полосы; такт — воркер app/plugtick.js,
+  т. к. таймеры спрятанной страницы тормозятся; анализ звука включает window.plugVizOn в core.js → vizWanted). Замороженное в трее главное окно будит power::poke. Права — capabilities/plugwidget.json.
+  **Плеер для плагинов:** «player» — state (playerState: место, длина, громкость, скорость, лайк, режимы, откуда), play/pause/toggle/
+  next/prev/seek/volume/rate/shuffle/repeat, queue.upcoming; события track, playstate, time (раз в секунду, пока играет — timeSync),
+  volume, rate, modes, like, dislike. Лайк/«не нравится» текущего трека — отдельное разрешение «likes» (likeSet, меняет аккаунт).
+  **Очередь, каталог, свои плейлисты** — app/plugapi.js (pluginApi, подключается Object.assign к API): «queue» (playNext/add/
+  remove/move/play — треки номерами, данные — ym("tracks"); подсказка «<плагин>: …»), «catalog» (search, tracks, album,
+  artistTracks, wave — rotor_new от зерна, tempo — audio_edges по одному; 30 запросов/мин, rotor_feedback не даётся),
+  «playlists» (только созданные этим плагином — ym_plug_pl { id: [{ kind, title, until }] }; ≤10, ≤500 треков; временные
+  удаляет plExpire раз в час). **Интерфейс** — app/plugui.js (pluginUi): «ui» — кнопки head/player/side (≤6, подсказка
+  «— плагин «Имя»», pages по .main[data-page]) и CSS (фильтр ядра cssSafe, без селекторов plug/modal/toast/tguard, DynCss
+  «plug-<id>»; после — проверка #wClose/#wMin/#play/#settingsBtn, пропало — снять; Ctrl+Shift+Backspace снимает всё);
+  stop() → UI.drop(id).
+  **Автоматизация** — app/plugauto.js (pluginAuto): «automation» + plugin.json "watch" (≤40 имён, plugins.rs проверяет);
+  Rust watch.rs → proc_watch(names) отвечает только про имена из списка (ToolHelp + окно переднего плана + SHQueryUserNotificationState;
+  Linux — /proc/*/comm), опрос раз в 3 с, пока есть такие плагины → событие "programs"; app.minimize (win_minimize) / app.restore (win_show).
+  **Станции волны** — app/plugwave.js (pluginWave): «wave» — wave.section → window.plugWaveSections (pages/wave.js renderStations:
+  вкладки "plug:<id>"; событие whisper:wavesections), станция без seed — зерно plug:<плагин>.<станция>: waveStart/waveMoreRun
+  зовут window.plugWave(seed, recent) → событие "wave" плагину → wave.feed(req, ids ≤50); null — плагина нет → обычная волна.
+  **Радио** — plugin.json "radio" (≤16 адресов http(s), разрешения «radio:<адрес>», plugins.rs radio_origin) → app/plugradio.js:
+  radio_open (radio.rs: проверка по plugins.json, переходы — только на выданные, Icy-MetaData → событие radio-meta) → radio_read
+  (сырые байты, буфер ≤2 МБ) → MediaSource в своём <audio> (громкость/outBind как у плеера); нижняя панель — радио
+  (html.radio-on: #pTitle — что играет, #pArtist — станция, #play/Пробел — пауза радио); W «play» — радио выключается.
+  radio.stations → window.plugRadioSection → вкладка «Радио» в «Жанрах и настроениях» (wave.js), подпись кнопки — window.radioNow. Тест настоящей станции: cargo test --lib radio::tests::real_stream -- --ignored --nocapture.
+  **Стиль:** themeOf → переменные (цвета, шрифты, --card-bg/--card-border/--radius с карточки настроек, свечение) + style/base/dark.
+- **Песочница:** iframe `sandbox="allow-scripts"` (без same-origin) в `#plugPage`; файлы — протокол `wplug`
+  (`http://wplug.localhost/p-<токен>/<файл>`, Linux — `wplug://localhost/…`; токен — случайный на запуск, plugins.rs base_of →
+  поле base в plugin_list: чужой плагин путь не знает, прямого «/<id>/» нет; selftest проверяет это — r.foreign;
+  только главное окно и окна виджетов, только включённые плагины) со своей
+  CSP: `connect-src 'none'`, скрипты только wplug, `frame-ancestors` — окно приложения (в отладочной сборке ещё
+  `http://localhost:*`: `tauri dev` без devUrl отдаёт интерфейс своим сервером на 127.0.0.1:1430). У главного окна в CSP `frame-src` и `img-src`
+  с wplug. Набросок для страницы — `/_sdk/plugin.js` (window.Whisper) и `/_sdk/plugin.css` (src-tauri/plugin-sdk, include_str!).
+  Мост Tauri WebView кладёт во ВСЕ кадры (и в песочницу): команды не доходят, потому что fetch к IPC запрещён CSP, а сообщения
+  WebView2 из кадров приложение не принимает. Первым скриптом каждой страницы плагина протокол вставляет `/_sdk/guard.js`
+  (убирает __TAURI__, chrome.webview; неудаляемые __TAURI_INTERNALS__/ipc — опустошает); не-HTML отдаётся с CSP `sandbox`
+  (SVG со скриптом не станет страницей без guard.js). Самопроверка — `/_sdk/selftest.html` (с guard) и `selftest-raw.html`
+  (без) → window.plugSelftest() (smoke «плагины: песочница»: invoke, fetch к IPC, кадр about:blank, сеть, хранилище, окно).
+  На Linux (WebKitGTK) это пока не проверено — при переносе прогоняй smoke там.
+  Во вкладке браузерной версии плагины выключены.
+- **Где виден:** `page` — кнопка .plugnav в боковой панели и страница (#plugPage); `settings` (разрешение «settings») —
+  карточка `.card.plugcard#plugset-<id>` в своей вкладке настроек (data-tab, по умолчанию int; заголовок — h3 приложения,
+  внутри — кадр плагина, высоту подгоняет сам, show/hide — по IntersectionObserver); без обоих — скрытый кадр в #plugPage.
+  Вид плагина = кадр: frames по ключу id (страница) и id#settings (карточка), у каждого свой канал; «Открыть» в карточке
+  «Плагины» — страница или window.openSetting("#plugset-<id>"). Кадр прозрачный только при одинаковом color-scheme
+  у iframe (plugins.css) и /_sdk/plugin.css — оба dark. Высоту SDK меряет по body (по html кадр не уменьшался бы).
+- **Мост:** postMessage `{ id, method, args }` → `{ re, ok, value | error }`, события `{ ev, data }`. Таблица API в plugins.js
+  (метод → разрешение): без разрешения — toast, confirm, storage (localStorage ym_plug_data_<id>, ≤256 КБ); page — page.open,
+  кнопка .plugnav в боковой панели (значок — маска --ic из icon плагина); trackMenu — ≤5 пунктов (when yandex|own|any; событие
+  "menu"); player — state/pause/toggle, события track/playstate; audio — source (studio_source, ArrayBuffer передачей) / info
+  (studio_info), только треки Яндекса; library — list/saveCut (studio_save → owntracks addItem)/play, событие library; cast — state/scan/connect/off
+  (player/cast.js), событие cast.
+  Трек плагину — только описание (pubTrack). Тема — событие "theme" (переменные стиля, base, anim, lang). Новое действие для
+  плагинов — строка в API (plugins.js) + обёртка в plugin-sdk/plugin.js + docs/PLUGINS.md репозитория плагинов; новое
+  разрешение — PERMISSIONS (plugins.rs), PERMS (plugins.js), docs.
+
+### iPhone (iOS)
+- Собирается только на macOS — в CI: `.github/workflows/ios.yml` (macos-15, вручную / ветка `ios` / тег): `tauri ios init --ci`
+  → значки → `scripts/ios-plist.sh` → `tauri ios build --no-sign` → **.ipa без подписи** (ставит SideStore / AltStore;
+  бесплатный Apple ID — 7 дней). `gen/apple` в git нет. Свои настройки — `tauri.ios.conf.json`, `Info.ios.plist`.
+- Нативное — Swift-плагин `src-tauri/plugins/whisper-ios` (на остальных системах пустой): AVAudioSession «playback» (фон),
+  экран блокировки / Пункт управления (MPNowPlayingInfoCenter), кнопки (MPRemoteCommandCenter) → `window.whisperMediaAction`,
+  отключение наушников → пауза ("noisy"), сеть → `whisperNetChanged`, фон → `whisperBg`, вибрация. Из JS —
+  `window.WhisperIOS.media(json) / haptic(kind)` (mobile.js, тот же JSON, что `WhisperAndroid.media`). Права — `capabilities/ios.json`.
+- Признак — `window.isIOS` и `html.ios` (iPad с iPadOS — тоже). **Звукового графа нет** (`vizWanted` → false): Web Audio iOS
+  усыпляет в фоне. Поэтому нет визуализатора, эквалайзера, нормализации, переходов; громкость — только кнопками телефона
+  (`audio.volume` в WebKit не работает) — карточки скрывает `mobile/styles/08-ios.css`. Трек Яндекса играет прямой ссылкой
+  (MediaSource на iPhone нет; радио плагинов — `ManagedMediaSource`, iOS 17.1+).
+- «Назад» — свайп от левого края (`mobile/ios.js`), только где есть куда возвращаться. Токен — Keychain (keyring `apple-native`).
+  Обновления: apkupdate.rs ищет в выпуске `.ipa` и только сообщает о нём (`can_install: false`).
 ### Клавиатура
 - Глобальные сочетания (Ctrl+Alt+…) — `hotkeys.js` + `hotkeys.rs`. Внутри окна — `keynav.js`; занятые клавиши:
   стрелки, Enter, Home/End/PgUp/PgDn, Пробел, Ctrl+←/→/↑/↓, Shift+←/→, M, L, Ctrl+F, Ctrl+K (командная строка, app/palette.js),
@@ -587,10 +702,23 @@ trusted-types default whisper-raw` (то же правило — в CSP брау
 - Обработчики клавиш не срабатывают в полях ввода (`input, textarea, [contenteditable]`) и при открытом `.modal`.
 
 ### Мелкие возможности — где что живёт
+- **Мини-альбом** (player/adhd.js): пункт меню трека «Мини-альбом» (+ цифры 2/3/4 справа, localStorage ym_adhd_n) и командная строка —
+  трек + похожие (rotor_new track:<id>), playCtx "adhd": modes.js крутит по кругу (effRepeat = 1, если не повтор трека).
+  Свой трек: похожие — по исходнику обрезки (studio.src) или по названию (поиск Яндекса); не нашлось — мини-альбом из одного
+  трека. Пока играет — вместо «Мини-альбом 2 3 4» только «Добавить в / Убрать из мини-альбома» (W.queue.add/remove, 1…4).
+- **Щелчок по уведомлению** (notify.rs Note.act → notifywin.js → notify_ctl(act) → событие notify-open): новинка — альбом (album:<id>)
+  или «Радар новинок» (radar.js слушает notify-open).
+- **Свои шрифты** (look/userfonts.js, импортирует uifont.js): .ttf / .otf и zip с ними — кнопка «Добавить шрифт…» в окне
+  выбора шрифта (`<input type=file>`, без Rust) или перетаскивание в окно (bg.js → `window.fontDrop` ПЕРЕД wmtDrop; читает
+  `bg_read` kind `font`, 100 МБ; zip с theme.wmt уходит теме — `window.wmtImportBytes`). Разбор — сами: заголовок sfnt,
+  таблица name (семейство, nameID 16/1), OS/2 (насыщенность, курсив); zip — свой разбор, как в core/wmt.js. Хранение —
+  IndexedDB Blob `ufont:<16 hex SHA-256>` (в резервную копию — группа «Свои шрифты»), список — localStorage
+  `ym_fonts_user`; подключение — `FontFace` из байтов + `document.fonts.add`. В списке шрифтов свои — первыми
+  (`.fontitem.own`, метка и «✕»). Потолки: файл 30 МБ, zip 100 МБ / 60 шрифтов, всего 200 МБ и 300 начертаний.
 - **«Лайки» → «⤓ Скачанные»** (likes.js → showSaved / paintSaved, CSS look/styles/09j-saved.css): всё на этом устройстве —
-  `downloaded_tracks` и свои треки студии (`window.studioAll()`: по ссылке, свои файлы, обрезки, замены — с лайком и без),
+  `downloaded_tracks` и свои треки (`window.studioAll()`, library/owntracks.js: по ссылке, свои файлы, обрезки, замены — с лайком и без),
   новые сверху; работает и без сети. У строки (`renderList` с `opts.extra`) — метка откуда (`.svtag`) и «Удалить с
-  устройства» (`.svdel`: скачанный — `deleteDownload`, свой — `window.studioRemove(id)`). Студия меняется → `window.savedChanged`.
+  устройства» (`.svdel`: скачанный — `deleteDownload`, свой — `window.studioRemove(id)`). Свои треки меняются → `window.savedChanged`.
   Трек по ссылке (yt-dlp) сохраняется на устройство всегда: и при «В Whisper Archive» (dropin.js: `toLocal(false)` перед `toArchive`).
 - **Лайки авторов**: кнопка `#artistLikeBtn` на странице автора (`setHead({ artistLike })`), вкладка «Лайки» → «★ Авторы»
   (`showLikedArtists`). Операции net.rs — `likes_artists`, `artist_like_add`, `artist_like_remove`; номера — `likedArtists`
@@ -759,6 +887,9 @@ id в файле ≠ в списке, битые темы, файлы вне с�
                 "pinHide": false, "mascot": false },  // нет «Скрывать закреплённые» / маскота (выбор пользователя хранится)
   "colorOverrides": { "heading": "#f0e2b6", "mainBg": "#ffffff59" },        // #rrggbb / #rrggbbaa; главнее CSS темы, даже !important
   "controls": { "volume": "knob" },   // #volBtn — ручка; громкость в CSS: var(--vol) 0…1
+  "viz": { "blend": "normal", "glow": 0, "colors": ["accent", "#1f2433"],   // вид визуализатора (только внешний вид):
+           "bars": { "shape": "blocks", "count": 24, "width": 0.8, "mirror": true, "caps": true, "step": 0, "block": 0 },
+           "circle": { "shape": "jagged", "rings": 2, "line": 2, "points": 48, "fill": false } },  // theme.js vizSpec → player/viz.js
   "layout": "fixed",                  // режимы «Расположения» не применяются, «Скрывать закреплённые» скрыта сама
   "buttons": { "power": "wave" },     // ≤16; имя [a-z][a-z0-9-]{0,23} → #thBtns > button.thbtn[data-th="power"], .on — включено
   "console": { "prompt": "user@whisper:~$", "banner": "Привет!\nhelp — команды" } }  // или "console": true
@@ -768,6 +899,11 @@ id в файле ≠ в списке, битые темы, файлы вне с�
   подписи без label — `FX_NAMES`), main.js → `applyThemeEffects` ставит на `<html>` `data-fx-<имя>="on|off"` (только выбор пользователя;
   движение темы включают под `data-anim="on"`), выбор — `cfg.s[стиль].fx` (`themeFx` / `themeFxSet`). Выключатели и интро — окно «Настроить тему…» (`#thSetBtn` в
   #fxCard, theme.js → `openThemeSetup(id)`: выбор темы, эффекты, интро; сводка под кнопкой — `paintIntro`). Пример — docs/examples/new-year.wmt.
+- **Текст под фон** (look/bgtone.js, docs/THEMES.md «Текст под фон»): включается, если CSS темы упоминает `data-bg-tone` или
+  `--bg-lum` (theme.js → `setHooks` → `themeHooks[id].tone`). `applyBgTone()` (в конце applyHooks) меряет яркость того, что видно:
+  обои (видео — кадр bgPosters), при `cfg.dyn` — обложку (`#dynBg .dyn-l.on` dataset.url, ×0,62), с учётом `--dim`; нет картинки —
+  фон body. На `<html>` — `data-bg-tone="light|dark"` (пороги L* 60/48, между ними — прежний тон) и `--bg-lum` 0…1. Ручной выбор —
+  «Настроить тему…» → «Текст под фон» (`cfg.s[стиль].tone` light|dark, нет поля — авто). Тон сохраняется в ym_boot (boot.js ставит его до отрисовки).
 - **Живые темы** (themefx.js, docs/THEMES.md «Живые темы»): события и курсор включаются сами, если CSS темы упоминает
   `.ev-` / `.w-tap` / `--tap-` или `--mx` / `--my` / `--mpx` / `--mpy`; `"layer": { "count": ≤64, "place": "front|back" }` — `#fxLayer i`
   с `--i --r1 --r2 --r3`; `"particles": { имя: { on, from, shape, count, rate, colors, size, speed, direction, spread, gravity, drag,

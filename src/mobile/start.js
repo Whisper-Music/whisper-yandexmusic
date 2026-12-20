@@ -6,6 +6,10 @@ import { autoDl, incoming, oldWebView } from "./extras.js";
 import { pullRefresh } from "./pull.js";
 import { coverSwipe, pageMotion } from "./motion.js";
 import { navPill } from "./navpill.js";
+import { miniMarquee } from "./marquee.js";
+import { sheets } from "./sheets.js";
+import { setTabRail } from "./settab.js";
+import { iosStart } from "./ios.js";
 // зовёт mobile/mobile.js по DOMContentLoaded (его слушатель — первый, как и раньше)
 if (window.isMobile) window.mobileStart = () => {
   // плеер внизу маленький: по названию трека, как и по обложке, открывается плеер на весь экран
@@ -23,6 +27,22 @@ if (window.isMobile) window.mobileStart = () => {
   // настройки: вкладки всегда сверху; «Приложения» на телефоне нет — была открыта она, переходим на первую
   const sp = document.getElementById("settingsPage");
   if (sp) sp.dataset.tabs = "top";
+  // «Режим вывода: общий / эксклюзивный» — WASAPI компьютера, на телефоне не бывает (старым WebView без :has в CSS)
+  document.getElementById("omSeg")?.closest(".lyrow")?.classList.add("m-hide");
+  // меню трека долгим нажатием на телефоне есть всегда — выключатель не нужен (старым WebView без :has в CSS)
+  document.getElementById("tmRight")?.closest(".switch")?.classList.add("m-hide2");
+  // выбранная вкладка настроек — целиком в ленте (открыли «Звук» из профиля — лента сама доезжает до неё),
+  // а не обрезана у правого края под затуханием
+  const setTabs = document.getElementById("setTabs");
+  if (setTabs) {
+    const showTab = () => {
+      const a = setTabs.querySelector(".chip.active");
+      if (!a || !setTabs.offsetParent) return;
+      const r = a.getBoundingClientRect(), box = setTabs.getBoundingClientRect();
+      setTabs.scrollTo({ left: setTabs.scrollLeft + r.left - box.left - (box.width - r.width) / 2, behavior: "smooth" });
+    };
+    new MutationObserver(() => requestAnimationFrame(showTab)).observe(setTabs, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  }
   // «Обновления» живут во вкладке «Приложение», которой на телефоне нет, — переносим в «Данные»
   const upd = document.getElementById("updCard");
   if (upd) { upd.dataset.tab = "data"; upd.classList.remove("colbreak"); }
@@ -37,6 +57,10 @@ if (window.isMobile) window.mobileStart = () => {
   playerSwipes();
   pageMotion();
   navPill();
+  miniMarquee();
+  sheets();
+  setTabRail();
+  if (window.isIOS) iosStart();
   coverSwipe();
   waveHere();
   incoming();                             // приложение открыли файлом темы (из Telegram и т. п.)

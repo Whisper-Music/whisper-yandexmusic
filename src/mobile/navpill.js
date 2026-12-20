@@ -3,7 +3,7 @@
 // Видна во встроенных стилях (01-layout.css); у тем выбранный раздел выделяет сама тема.
 const BTNS = ["wave", "likes", "radarBtn", "profile"];
 const TABS = ["wave", "likes", "radarBtn", "mprofile"];
-const SUB = ["statsBtn", "settingsBtn", "studioBtn", "remoteBtn", "friendsBtn"];   // страницы профиля — подсвечен «Профиль»
+const SUB = ["statsBtn", "settingsBtn", "remoteBtn", "friendsBtn"];   // страницы профиля — подсвечен «Профиль»
 const root = document.documentElement;
 const still = () => root.dataset.anim === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 

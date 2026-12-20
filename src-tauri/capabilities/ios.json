@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "ios",
+  "description": "iPhone: «что играет» на экран блокировки и отклик вибрацией (Swift — plugins/whisper-ios)",
+  "windows": [
+    "main"
+  ],
+  "local": true,
+  "platforms": [
+    "iOS"
+  ],
+  "permissions": [
+    "whisper-ios:allow-media",
+    "whisper-ios:allow-haptic"
+  ]
+}

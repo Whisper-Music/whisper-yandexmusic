@@ -85,9 +85,9 @@ async function showLikedArtists(my) {
 }
 
 // «Лайки» → «Скачанные»: всё, что лежит на этом устройстве, — скачанные треки Яндекса (downloaded_tracks) и свои треки
-// студии (studio.js → studioAll: по ссылке через yt-dlp, свои файлы, обрезки, замены) — с лайком и без, новые сверху.
+// (library/owntracks.js → studioAll: по ссылке через yt-dlp, свои файлы, обрезки, замены) — с лайком и без, новые сверху.
 // У строки — откуда трек и «Удалить с устройства»: скачанный — deleteDownload, свой — studioRemove (окно подтверждения).
-// Работает и без сети. Изменилось в студии — studio.js зовёт window.savedChanged.
+// Работает и без сети. Изменились свои треки — owntracks.js зовёт window.savedChanged.
 const SAVED_SITE = { youtube: "YouTube", soundcloud: "SoundCloud", "vk-video": "ВК" };
 let savedInfo = new Map();
 const savedOpen = () => document.querySelector(".main").dataset.page === "likes" && likesTab === "saved" && !$("#list").hidden;
@@ -205,11 +205,11 @@ function renderLikes(first) {
   renderList(likesFilter(withStudioLikes(likesSrc)), false, LK, first);
   lkFindCount(true);
 }
-// Лайкнутые версии из «Студии» (studio.js) — среди лайков Яндекса, по времени лайка: у лайков Яндекса оно
+// Лайкнутые версии (library/owntracks.js) — среди лайков Яндекса, по времени лайка: у лайков Яндекса оно
 // приходит с сервера (timestamp, rememberLikes), у новых — момент нажатия, у версий — studio.rs (likedAt).
 // Трек без известного времени (офлайн: скачанный, но не лайкнутый) — после всех версий.
 const likeTs = new Map();
-// studio.js: лайк версии изменился — перерисовать открытые «Лайки» как есть (и во время загрузки, и офлайн),
+// owntracks.js: лайк версии изменился — перерисовать открытые «Лайки» как есть (и во время загрузки, и офлайн),
 // не подменяя список, который сейчас показан
 function likesStudioChanged() {
   if (!likesOpen()) return;

@@ -17,9 +17,9 @@ function setHeart(b, on) {
   b.innerHTML = on ? ICON.heartOn : ICON.heart;
   b.title = on ? "Убрать из лайков" : "В лайки";
 }
-// своя версия из «Студии» (studio.js): номер «studio-…», лайк у неё локальный — Яндекс о ней не знает
+// свой трек (library/owntracks.js — обрезка, свой файл, по ссылке): номер «studio-…», лайк у неё локальный — Яндекс о ней не знает
 function isStudio(id) { return String(id).startsWith("studio-"); }
-// версия, которой с тобой поделились (studio.js → studioOpenShared): «wa-<трек архива>», играет из Whisper Archive.
+// версия, которой с тобой поделились (library/ownshare.js → studioOpenShared): «wa-<трек архива>», играет из Whisper Archive.
 // Это не трек Яндекса — лайкать, скачивать и добавлять в плейлисты нечего
 function isShared(id) { return String(id).startsWith("wa-"); }
 function isLiked(id) { return isStudio(id) ? !!window.studioLiked?.(String(id)) : !isShared(id) && likedIds.has(String(id)); }

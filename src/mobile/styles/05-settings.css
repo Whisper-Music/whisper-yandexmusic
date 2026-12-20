@@ -84,3 +84,128 @@ html.mobile .statcard > div { min-width: 0; display: flex; flex-direction: colum
 html.mobile .statcard small { font-size: 11px !important; line-height: 1.2; color: var(--muted); }
 html.mobile .statcard b { font-size: 15px !important; line-height: 1.2; overflow-wrap: anywhere; }
 
+
+/* ---------- «Статистика»: любимые исполнитель и жанр — две карточки рядом ----------
+   На компьютере картинка слева от текста; на телефоне карточка вдвое уже — текст сжимался в колонку по слову
+   («14 / мин · / 5% / времени»), имя обрезалось до двух букв. Здесь картинка сверху, текст — во всю ширину */
+html.mobile .lsfav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 8px !important; }
+html.mobile .lshero { grid-column: 1 / -1; }
+html.mobile .lsmini { flex-direction: column !important; align-items: flex-start !important; gap: 10px !important; padding: 12px !important; }
+html.mobile .lsmini img, html.mobile .lsmini .lsgicon { width: 52px !important; height: 52px !important; }
+html.mobile .lsmini .lsgicon { font-size: 24px; }
+html.mobile .lsmini .lshtx { width: 100%; }
+html.mobile .lsmini .lshtx small { font-size: 11.5px; line-height: 1.25; }
+html.mobile .lsmini .lshtx b { font-size: 15px !important; }
+html.mobile .lsmini .lshtx em { font-size: 12px; line-height: 1.3; margin-top: 2px; }
+/* плитки по дням — неделей в строку, как календарь: на телефоне было по 4 огромных плитки, месяц — на три экрана */
+html.mobile .lstiles:not(.months) { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; gap: 4px !important; }
+html.mobile .lstiles:not(.months) .lstile { aspect-ratio: 1 !important; height: auto !important; border-radius: 8px; gap: 1px; padding: 0 1px; }
+html.mobile .lstiles .lstile small { font-size: 9.5px; }
+html.mobile .lstiles .lstile b { font-size: 11px; letter-spacing: -.2px; }
+html.mobile .lstiles.months { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; }
+
+/* ---------- настройки: одинаково во всех карточках ---------- */
+/* подпись и переключатели — подпись сверху, переключатели под ней (так было везде, кроме «Качества потока»
+   и «Громкости ползунком», где подпись стояла сбоку и переключатели уезжали за край) */
+html.mobile .settings .card .lyrow:has(> .lyseg) { flex-direction: column !important; align-items: flex-start !important; gap: 6px !important; }
+/* режим вывода «общий / эксклюзивный» — это WASAPI компьютера; на телефоне звук всегда идёт через Android */
+html.mobile .settings .lyrow:has(> #omSeg), html.mobile #omNote, html.mobile .m-hide { display: none !important; }
+/* строка «подпись + кнопка» (что нового, автокопии, эффекты темы): подпись переносится, а не обрезается многоточием */
+html.mobile .settings .card .dcline { flex-wrap: nowrap; align-items: center; gap: 10px; }
+html.mobile .settings .card .dcline .dcnote {
+  flex: 1 1 0; min-width: 0; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.3;
+}
+html.mobile .settings .card .dcline > button { flex: none; }
+/* кнопки в ряд: каждая — в одну строку; не помещаются две — вторая уходит на следующую строку во всю ширину
+   (раньше «Сохранить копию…», «Убрать фон» ломались на две строки посреди слова) */
+html.mobile .settings .card .row { flex-wrap: wrap !important; }
+html.mobile .settings .card .row > .nav { flex: 1 1 auto; white-space: nowrap; min-width: 0; }
+/* поля ввода в карточках (имя устройства в «Пульте», адреса) — в цветах стиля, а не белым квадратом браузера */
+html.mobile .settings .card input:is([type="text"], [type="search"], [type="url"], [type="email"], :not([type])):not(.setfind) {
+  width: 100%; box-sizing: border-box; padding: 0 12px !important; border-radius: 12px; outline: none;
+  color: var(--text) !important; background: color-mix(in srgb, var(--text) 7%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent) !important; box-shadow: none !important;
+}
+html.mobile .settings .card input:is([type="text"], [type="search"], [type="url"], [type="email"], :not([type])):not(.setfind):focus {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent) !important;
+}
+html.mobile:is([data-base="royal"], [data-base="steam"]) .settings .card input:is([type="text"], [type="search"], [type="url"], [type="email"], :not([type])):not(.setfind) { border-radius: 3px; }
+/* карточки стилей — по три в ряд: картинка, под ней название; «Whisper Music» — мелко над ним, описание — в подсказке.
+   Раньше «Whisper Music · Неон» ломалось на «· Неон» отдельной строкой, а описание обрезалось на втором слове */
+html.mobile .settings .stylecard { display: flex !important; flex-direction: column !important; align-items: center !important; text-align: center; padding: 10px 6px 9px !important; gap: 6px !important; }
+html.mobile .settings .stylecard .sprev { margin: 0 auto !important; }
+html.mobile .settings .stylecard b { display: flex !important; flex-direction: column; align-items: center; gap: 1px; line-height: 1.2; font-size: 13px !important; min-width: 0; max-width: 100%; }
+html.mobile .settings .stylecard b > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.mobile .settings .stylecard .scname { font-size: 12.5px; letter-spacing: -.2px; }
+html.mobile .settings .stylecard .scauth { font-size: 10.5px; font-weight: 400; color: var(--muted); }
+html.mobile .settings .stylecard :is(.scauth, .scname)::before, html.mobile .settings .stylecard :is(.scauth, .scname)::after { content: none !important; }
+html.mobile .settings .stylecard > small { display: none !important; }
+/* периоды статистики — четыре одинаковых кнопки в один ряд, «Скачать PDF» — строкой под ними во всю ширину
+   (было две неровные строки: «Всё время» и PDF с разным отступом) */
+html.mobile .lsperiod { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px !important; }
+html.mobile .lsperiod > .chip { justify-content: center; text-align: center; padding: 0 4px !important; height: 36px; min-width: 0;
+  display: inline-flex; align-items: center; font-size: 13.5px !important; white-space: nowrap; margin: 0 !important; }
+html.mobile .lsperiod > .lsexport { grid-column: 1 / -1; margin-left: 0 !important; }
+/* поиск настроек — шрифтом стиля (в Lolitta, Королевском он был системным Arial), а в Стимпанке — с местом под
+   значок лупы, который стиль рисует фоном поля: текст наезжал на неё («Ңайти») */
+html.mobile #settingsPage .setfind { font-family: inherit !important; }
+html.mobile[data-base="steam"] #settingsPage .setfind { padding-left: 40px !important; }
+html.mobile:is([data-base="royal"], [data-base="steam"]) .mpfind { border-radius: 3px; }
+
+/* сводки «Статистики» — в одну строку значение, даже шрифтом с засечками («4 ч 18 / мин» ломалось на две) */
+html.mobile .statcard { padding: 10px 8px !important; }
+html.mobile .statcard b { font-size: 14px !important; white-space: nowrap; letter-spacing: -.2px; }
+html.mobile .statcard small { overflow-wrap: anywhere; }
+/* «Любимый трек»: обложка поменьше — название и «3 прослушивания · 9 мин» помещаются строками, а не по слову */
+html.mobile .lshero { gap: 12px !important; padding: 12px !important; }
+html.mobile .lshero > img { width: 76px !important; height: 76px !important; }
+html.mobile .lshero .lshtx b { font-size: 17px !important; }
+html.mobile .lshero .lshtx em { line-height: 1.3; }
+html.mobile .lshero :is(.playbtn, .lsplay, button) { flex: none; }
+/* плитки профиля (Статистика, Мой архив, Друзья, Пульт) — по две в ряд, значок слева от подписи: втроём в ряд
+   подпись шрифтом с засечками вылезала за плитку, а четвёртая плитка оставалась одна на строке */
+html.mobile .mptiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+html.mobile .mptile { flex-direction: row !important; align-items: center !important; gap: 12px !important; min-height: 56px !important;
+  padding: 10px 14px !important; min-width: 0; overflow: hidden; }
+html.mobile .mptile .mpico { flex: none; }
+html.mobile .mptile b { font-size: 14.5px; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- на телефоне не нужно ---------- */
+/* «Вывод и качество» и «Сведения о формате» (вкладка «Звук»), «Кэш страниц» (данные для отладки), тонкая
+   настройка кэша, выключатель «Меню трека долгим нажатием» (на телефоне оно открывается так всегда),
+   кнопка визуализатора на весь экран */
+html.mobile :is(#modeCard, #fmtCard, #pageCacheCard, #cacheMore, #vizFsBtn),
+html.mobile #tmCard .switch:has(#tmRight), html.mobile .m-hide2 { display: none !important; }
+
+/* ---------- переключатели — в одну строку, кнопки поровну ----------
+   («Авто» у нормализации, «1,5 ч» у режима сна уходили на вторую строку) */
+html.mobile .settings .card .lyseg {
+  display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px !important;
+  width: 100%; flex-wrap: nowrap !important;
+}
+html.mobile .settings .card .lyseg > .chip {
+  min-width: 0; height: 34px; padding: 0 4px !important; margin: 0 !important; justify-content: center; text-align: center;
+  display: inline-flex; align-items: center; font-size: 13px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* настройки плотнее: меньше воздуха между строками карточки */
+html.mobile .settings > .card { padding: 12px 12px 10px !important; gap: 6px !important; }
+html.mobile .settings .card .switch { min-height: 36px; }
+html.mobile .settings .card .lyrow:has(> .lyseg) { gap: 4px !important; }
+
+/* ---------- мини-плеер: бегущая строка вместо многоточия (mobile/marquee.js) ---------- */
+html.mobile .player .meta :is(#pTitle, #pArtist) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html.mobile .player .meta .mq { text-overflow: clip;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 10px), transparent); }
+html.mobile .player .meta .mq > .mqi { display: inline-block; padding: 0 2px; animation: mqRun var(--mqt, 8s) ease-in-out infinite alternate; }
+@keyframes mqRun { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--mqd, 0)); } }
+html.mobile .settings .card .lyseg > .chip { padding: 0 2px !important; transform: none !important; }
+/* много вариантов в ряд (режим сна — 7) — мельче и плотнее, чтобы «15 мин» помещалось целиком */
+html.mobile .settings .card .lyseg:has(> .chip:nth-child(6)) { gap: 3px !important; }
+html.mobile .settings .card .lyseg:has(> .chip:nth-child(6)) > .chip { font-size: 11.5px !important; letter-spacing: -.3px; height: 32px; }
+/* пояснение под видом визуализатора — лишняя строка; вид и так видно на экране волны */
+html.mobile #vizCard #vizNote { display: none !important; }
+/* мини-плеер: кнопки чуть уже — название и исполнитель получают больше места */
+html.mobile .player .ctrls button:not(.playbtn) { width: 34px !important; }
+html.mobile .player .pinfo .likebtn { width: 34px !important; }
+html.mobile .player > .pinfo { gap: 8px !important; }

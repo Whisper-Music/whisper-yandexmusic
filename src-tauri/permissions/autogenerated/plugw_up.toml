@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plugw-up"
+description = "Enables the plugw_up command without any pre-configured scope."
+commands.allow = ["plugw_up"]
+
+[[permission]]
+identifier = "deny-plugw-up"
+description = "Denies the plugw_up command without any pre-configured scope."
+commands.deny = ["plugw_up"]

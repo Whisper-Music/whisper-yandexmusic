@@ -38,6 +38,13 @@ pub struct Note {
     accent2: Option<String>,
     #[serde(default)]
     sound: bool,
+    /// что открыть по щелчку (radar, album:<id>…) — главное окно получает событие notify-open
+    act: Option<String>,
+}
+
+/// Действие по щелчку: короткое слово латиницей (radar, album:123) — иначе просто открыть окно.
+fn act_ok(s: &str) -> bool {
+    (1..=40).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b':' || c == b'-')
 }
 
 /// Строка для уведомления: без управляющих символов, не длиннее `max` символов (по символам, не байтам).
@@ -80,6 +87,7 @@ pub async fn notify_show(app: AppHandle, note: Note) -> Result<bool, String> {
     let item = json!({
         "kind": clean(note.kind.as_deref().unwrap_or(""), 16), "title": title, "body": body, "corner": c,
         "accent": color(note.accent), "accent2": color(note.accent2),
+        "act": note.act.filter(|a| act_ok(a)),
     });
     let app2 = app.clone();
     // очередь, счётчик и окно — в главном потоке, по порядку: окна в Windows надёжнее создавать и двигать оттуда,
@@ -128,11 +136,15 @@ pub fn notify_layout(app: AppHandle, h: f64, taken: u64) {
     }
 }
 
-/// Щелчок по уведомлению — открыть главное окно.
+/// Щелчок по уведомлению — открыть главное окно и, если у уведомления есть действие (новинка — её альбом или
+/// «Радар новинок»), сказать о нём странице: событие notify-open.
 #[tauri::command]
-pub fn notify_ctl(app: AppHandle, action: String) {
+pub fn notify_ctl(app: AppHandle, action: String, act: Option<String>) {
     if action == "open" {
         crate::show_main(&app);
+        if let Some(a) = act.filter(|a| act_ok(a)) {
+            let _ = app.emit_to("main", "notify-open", a);
+        }
     }
 }
 

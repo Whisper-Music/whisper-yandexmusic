@@ -153,6 +153,8 @@ async function resumePaused() {
   const reload = () => { if (a === audio && t && queue[current] === t) play(current, pos, true); };
   const st = a._stream && a._stream.url === a.src ? a._stream : null;
   if (a.error || st?.failed) return reload();
+  // пока стояли на паузе, сменилось устройство вывода (машина, наушники) — граф заново, с того же места
+  if (routeDirty && a._src && actx) return rebuildAudioOut(0, true);
   if (audioViz && actx && actx.state !== "running") {
     await Promise.race([actx.resume().catch(() => {}), sleepMs(1500)]);
     if (a !== audio) return;
@@ -233,6 +235,14 @@ async function play(i, resumeAt = 0, isRetry = false, hold = false) {
   const tv = !!window.cast?.on();
   const nat = tv || !!window.engine?.on();
   const wantViz = nat ? false : vizWanted();
+  // устройство вывода сменилось, пока стояли на паузе (rebuildAudioOut) — новый трек идёт уже через новый граф
+  if (routeDirty && audio?._src && actx) {
+    routeDirty = false;
+    const old = audio; audio = null;
+    old.pause(); old._src?.disconnect(); old.removeAttribute("src"); old.load();
+    try { actx.close(); } catch {}
+    actx = null; analyser = null;
+  }
   // DJ-переход (transitions.js): прошлый трек не обрывается — доигрывает и затихает на своём плеере, а этот
   // загружается в новый (входит тихо, громкость поднимает transitions.js). В эксклюзивном режиме оба трека
   // смешивает engine.rs (engine_dj), а прошлый плеер просто отпускается
@@ -260,13 +270,13 @@ async function play(i, resumeAt = 0, isRetry = false, hold = false) {
     // Кэш приложения (cache.js / cache.rs): тот же ymlocal://, Rust сам ищет трек сначала среди скачанных, потом в кэше.
     // Скачанный главнее архива; кэш — после архива (версия из архива, если она есть, выбрана пользователем),
     // а без интернета — сразу.
-    // своя замена трека (перетащили свой файл и связали с этим треком — dropin.js / studio.js): на этом компьютере
+    // своя замена трека (перетащили свой файл и связали с этим треком — dropin.js / owntracks.js): на этом компьютере
     // вместо трека Яндекса играет она, главнее скачанного, архива и кэша. У гостя «Слушать вместе» — нет (_room)
     const rep = !t._room && !isStudio(t.id) ? window.studioReplacement?.(String(t.id)) || "" : "";
     const localId = rep || String(t.id);
     const LOCAL_URL = LOCAL_BASE + "track/" + encodeURIComponent(localId);
     const inCache = !rep && !got.has(String(t.id)) && !!window.appCache?.has(String(t.id));
-    // своя версия из «Студии» (studio.js, studio-…) — файл на диске, как скачанный. Чужая (гость «Слушать вместе»:
+    // своя версия (library/owntracks.js, studio-…) — файл на диске, как скачанный. Чужая (гость «Слушать вместе»:
     // её нет в своём списке студии, studioHas) — у нас её нет: играет то, чем поделился ведущий (источники ядра, архив)
     const studio = !!rep || (isStudio(t.id) && !t._room && window.studioHas?.(String(t.id)) !== false);
     // без сети (или уже известно, что Яндекс и архив недоступны — офлайн-режим) кэш играет сразу, без попыток сети
@@ -489,9 +499,10 @@ async function ctxReady() {
 // Телефон: устройство вывода появилось или пропало (Bluetooth машины, наушники) — MainActivity.kt → whisperAudioRoute.
 // Звуковой граф после пропажи устройства может так и остаться привязанным к нему: actx «running», трек играет, время
 // идёт — а звука нет, пока Bluetooth не переподключат. Граф и плеер пересоздаются: играло — продолжает с того же
-// места на новом устройстве, стояло на паузе — «Играть» загрузит трек с того же места. Без графа (<audio> напрямую)
+// места на новом устройстве, стояло на паузе — граф пересоздастся при «Играть» или следующем треке. Без графа (<audio> напрямую)
 // звук переходит на новое устройство сам — там только выбрасываем уснувший граф, следующий создастся заново.
-function rebuildAudioOut(tries = 0) {
+let routeDirty = false;          // устройство сменилось, пока трек стоял на паузе: граф пересоздать при «Играть»
+function rebuildAudioOut(tries = 0, resume = false) {
   if (!actx || audio?._native) return;
   if (transit && tries < 10) { setTimeout(() => rebuildAudioOut(tries + 1), 1500); return; }   // трек грузится — не обрываем
   if (!audio?._src) { try { actx.close(); } catch {} actx = null; analyser = null; return; }
@@ -503,14 +514,18 @@ function rebuildAudioOut(tries = 0) {
     audio = makeAudio(false); audioViz = false;           // граф создастся заново, когда трек загрузят
     return;
   }
-  const i = current, playing = !audio.paused, pos = audio.currentTime || resumePos || 0;
+  const i = current, playing = resume || !audio.paused, pos = audio.currentTime || resumePos || 0;
+  // на паузе (отключили наушники, звук забрало голосовое в Telegram) трек не выбрасываем: после голосового WebView
+  // продолжает его сам. Граф пересоздаётся, когда снова нажмут «Играть» (resumePaused)
+  if (!playing) { routeDirty = true; return; }
+  routeDirty = false;
   const old = audio;
   old.pause(); old._src?.disconnect(); old.removeAttribute("src"); old.load();
   try { actx.close(); } catch {}
   actx = null; analyser = null;
   const want = vizWanted();
   audio = makeAudio(want); audioViz = want;
-  if (playing) play(i, pos, true); else stopForRetry(pos);
+  play(i, pos, true);
 }
 if (window.isMobile) {
   let routeT = 0;
@@ -643,11 +658,15 @@ const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.s
 // Звуковой граф (Web Audio) нужен ещё и эквалайзеру (eq.js): с ним трек идёт через фильтры. Без визуализатора
 // и с выключенным эквалайзером граф не создаётся вовсе — звук играет напрямую, без лишней работы.
 // консольный визуализатор (cli.js → visual, cat vibe) тоже просит анализ звука: window.cliVizOn
+// визуализаторы плагинов (виджет на рабочем столе — app/plugins.js → player.levels): window.plugVizOn
 // подъём тихих треков нормализацией (sound.js) тоже работает узлом усиления в графе
 // в эксклюзивном режиме графа нет: звук идёт мимо страницы
 function vizWanted() {
   if (window.engine?.on()) return false;
-  return (cfg.viz && (wave.on || !$("#wavePage").hidden)) || !!window.eqActive?.() || !!window.cliVizOn || !!window.normWantsGraph?.();
+  // iPhone: звуковой граф (Web Audio) iOS усыпляет, как только приложение уходит в фон, — музыка замолкала бы
+  // с выключенным экраном. Поэтому там трек всегда играет напрямую: без визуализатора, эквалайзера и усиления
+  if (window.isIOS) return false;
+  return (cfg.viz && (wave.on || !$("#wavePage").hidden)) || !!window.eqActive?.() || !!window.cliVizOn || !!window.plugVizOn || !!window.normWantsGraph?.();
 }
 function applyViz() {
   waveOrbitsSync();

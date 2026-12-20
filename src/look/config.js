@@ -11,6 +11,7 @@ import { bgNote, clearBg, loadBg, syncBgVideo } from "./bg.js";
 import { applyCustom } from "./colors.js";
 import { dynUpdate, pickPalette } from "./dynbg.js";
 import { applyViz } from "../player/core.js";
+import { applyBgTone } from "./bgtone.js";
 import { setVol } from "../player/volume.js";
 const $ = (s) => document.querySelector(s);
 
@@ -247,6 +248,7 @@ function applyHooks() {
   applyThemeEffects(hook("effects") || []);
   window.themeFxApply?.();                            // события, курсор, слой украшений и частицы темы (themefx.js)
   window.cliMount?.(hook("console") || null);          // стиль-консоль (cli.js)
+  applyBgTone();                                        // светлый/тёмный фон для тем, которые меняют под него текст (bgtone.js)
 }
 // Эффекты темы (settings whisper-music → "effects" или пометка data-fx-… в CSS, разбирает theme.js): на <html> —
 // data-fx-<имя>="on|off", по нему CSS темы включает снег, гирлянду и т. п. Выбор пользователя — cfg.s[стиль].fx
@@ -273,7 +275,8 @@ function saveBoot() {
     let bg = getComputedStyle(document.body).backgroundColor;
     if (!bg || /^rgba\([^)]*,\s*0\)$/.test(bg) || bg === "transparent") bg = "";
     const accent = getComputedStyle(root).getPropertyValue("--accent").trim();      // цвет индикатора загрузки
-    try { localStorage.setItem("ym_boot", JSON.stringify({ style: cfg.style, base: root.dataset.base || "", bg, accent })); } catch {}
+    const tone = root.dataset.bgTone || "";                                           // тон фона (bgtone.js) — чтобы текст не мигал при запуске
+    try { localStorage.setItem("ym_boot", JSON.stringify({ style: cfg.style, base: root.dataset.base || "", bg, accent, tone })); } catch {}
   }, 300);
 }
 window.saveBoot = saveBoot;

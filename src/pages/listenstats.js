@@ -66,6 +66,7 @@ import { play } from "../player/core.js";
     }
     const genre = t.albums?.[0]?.genre;
     if (genre) d.g[genre] = (d.g[genre] || 0) + ms;
+    const wv = window.playCtx === "wave";
     if (!db.tracks[id] || !db.tracks[id].title) {
       db.tracks[id] = {
         title: String(t.title || "Без названия"),
@@ -73,6 +74,8 @@ import { play } from "../player/core.js";
         coverUri: t.coverUri || "", albumId: t.albums?.[0]?.id ?? null, genre: genre || "", durationMs: t.durationMs || 0,
       };
     }
+    // играл в «Моей волне» (или другой станции) — для «Любимого» на странице автора (pages/artist.js)
+    if (wv) db.tracks[id].w = 1;
     dirty = true;
   }
   function countPlay(id) {
@@ -607,6 +610,23 @@ import { play } from "../player/core.js";
   };
 
   // для консоли (cli.js): включена ли запись и данные за период
+  // «Любимое» на странице автора (pages/artist.js): его треки, которые слушал, — прослушиваний, время, был ли в волне.
+  // Считается за всё, что хранится (400 дней), и при выключенной записи — по тому, что успело записаться.
+  window.lstatsArtist = async (artistId) => {
+    if (!ready) await load();
+    const key = String(artistId), p = {}, t = {}, out = [];
+    for (const d of Object.values(db.days)) {
+      for (const [x, v] of Object.entries(d.p || {})) p[x] = (p[x] || 0) + v;
+      for (const [x, v] of Object.entries(d.t || {})) t[x] = (t[x] || 0) + v;
+    }
+    for (const [id, m] of Object.entries(db.tracks)) {
+      if (!m?.artists?.some((a) => a.id != null && String(a.id) === key)) continue;
+      const plays = p[id] || 0, ms = t[id] || 0;
+      if (!plays && ms < 30000) continue;                     // мелькнул и пропущен — не «слушал»
+      out.push({ id, plays, ms, wave: !!m.w, track: trackObj(id, m) });
+    }
+    return out;
+  };
   window.lstatsApi = { on: () => on, data: async (days) => { if (!ready) await load(); await save(); return aggregate(days); } };
 
   // вызывается из showStats (main.js): true — страницу нарисовали здесь

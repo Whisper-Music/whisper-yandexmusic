@@ -254,8 +254,15 @@ class MainActivity : TauriActivity() {
   private fun watchAudioRoute(wv: WebView) {
     val am = getSystemService(AudioManager::class.java) ?: return
     var first = true                 // при подписке Android сразу перечисляет все устройства — это не смена
+    // Не считаем и «звонковые» устройства: запись голосового в Telegram или звонок переводят Bluetooth-гарнитуру
+    // в режим SCO — для Android это новое устройство вывода, хотя музыка туда не идёт. Раньше на это пересоздавался
+    // плеер, и трек, вставший на паузу на время голосового, после него уже не мог продолжиться сам.
+    val skip = setOf(
+      AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+      AudioDeviceInfo.TYPE_TELEPHONY, AudioDeviceInfo.TYPE_REMOTE_SUBMIX
+    )
     val changed = { d: Array<out AudioDeviceInfo> ->
-      val real = d.any { it.isSink && it.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && it.type != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+      val real = d.any { it.isSink && it.type !in skip }
       if (real) wv.post { wv.evaluateJavascript("window.whisperAudioRoute&&window.whisperAudioRoute()", null) }
     }
     routeCb?.let { try { am.unregisterAudioDeviceCallback(it) } catch (_: Exception) {} }

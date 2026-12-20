@@ -1,10 +1,11 @@
 // Телефон: «что играет» — в уведомление плеера Android (шторка, экран блокировки, кнопки наушников) и обратно.
 // Уведомление и фоновую службу держит Android-часть (MediaService.kt); страница сообщает ей трек, паузу и место
 // в треке через мост WhisperAndroid.media(json), а нажатия в уведомлении приходят в window.whisperMediaAction.
+// iPhone — то же через WhisperIOS.media(json) (mobile.js → Swift-плагин whisper-ios: экран блокировки, Пункт управления).
 // «Что играет» — только из ядра (Whisper.player.watch / state, как traymini.js и obs.js), без переменных main.js.
 (() => {
   const W = window.Whisper;
-  const A = window.WhisperAndroid;
+  const A = window.WhisperAndroid || window.WhisperIOS;
   if (!window.isMobile || !A?.media || !W?.player) return;
 
   let last = "", queued = false, forceNext = false;

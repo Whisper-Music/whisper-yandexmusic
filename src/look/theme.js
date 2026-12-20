@@ -79,6 +79,42 @@ import { applyCfg, baseOf, bgKey, bgKinds, bgPosters, bgUrls, BUILTIN, feature, 
   const P_FROM = ["tap", "center", "top", "bottom", "screen", "cover", "play", "like", "wave"];
   const P_SHAPES = ["dot", "square", "star", "heart", "snow", "confetti", "ring", "spark"];
   const P_COLOR = /^(accent|accent2|text|muted|#[0-9a-f]{3,8})$/i;
+  // Вид визуализатора у темы — только внешний вид, не поведение: settings whisper-music → "viz".
+  // Рисует player/viz.js (hook("viz")); что выбрать — «Круг» или «Столбики» — решает пользователь, тема задаёт,
+  // как именно они нарисованы. Всё необязательно, неизвестное и вне диапазона — по умолчанию (= как без темы).
+  const VIZ_BAR = ["round", "square", "blocks", "dots", "line"], VIZ_RING = ["smooth", "jagged", "dots", "rays"];
+  const VIZ_BLEND = ["add", "normal", "multiply", "screen"];
+  function vizSpec(v) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+    const n = (x, lo, hi, d) => (typeof x === "number" && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d);
+    const pick = (x, list, d) => (list.includes(x) ? x : d);
+    const col = (x) => (x === "accent" || x === "accent2" || (typeof x === "string" && /^#[0-9a-f]{6}$/i.test(x)) ? x : null);
+    const b = v.bars && typeof v.bars === "object" && !Array.isArray(v.bars) ? v.bars : {};
+    const c = v.circle && typeof v.circle === "object" && !Array.isArray(v.circle) ? v.circle : {};
+    return Object.freeze({
+      blend: pick(v.blend, VIZ_BLEND, "add"),            // add — свет складывается (тёмные стили); normal / multiply — для светлых
+      glow: n(v.glow, 0, 2, 1),                          // сила мягкого свечения вокруг линий и столбиков; 0 — без него
+      opacity: n(v.opacity, 0.1, 1, 1),
+      colors: Array.isArray(v.colors) ? v.colors.map(col).filter(Boolean).slice(0, 2) : [],
+      bars: Object.freeze({
+        shape: pick(b.shape, VIZ_BAR, "round"),          // round | square | blocks (сегменты) | dots | line
+        count: Math.round(n(b.count, 4, 96, 0)),         // столбиков с каждой стороны; 0 — по ширине окна
+        width: n(b.width, 0.1, 1, 0.6),                  // доля шага, занятая столбиком
+        mirror: b.mirror !== false,                      // вверх и вниз от средней линии; false — растут вверх
+        caps: b.caps !== false,                          // «шапки» пиков
+        step: n(b.step, 0, 40, 0),                       // квантование высоты в px (ступеньки, 8-бит); 0 — плавно
+        block: n(b.block, 2, 40, 0),                     // высота сегмента для blocks/dots; 0 — по ширине столбика
+      }),
+      circle: Object.freeze({
+        shape: pick(c.shape, VIZ_RING, "smooth"),        // smooth | jagged (ломаная) | dots | rays (лучи)
+        rings: Math.round(n(c.rings, 1, 5, 5)),
+        line: n(c.line, 0.3, 8, 1),                      // множитель толщины линий
+        points: Math.round(n(c.points, 24, 240, 120)),   // точек на круг
+        fill: c.fill !== false,                          // лёгкая заливка внутреннего кольца
+      }),
+    });
+  }
+
   function particleSpec(v) {
     const on = P_ON.includes(v.on) ? v.on : null;
     if (!on) return null;
@@ -137,9 +173,13 @@ import { applyCfg, baseOf, bgKey, bgKinds, bgPosters, bgUrls, BUILTIN, feature, 
     const cssText = String(css || "");
     if (/\.ev-[a-z]|\.w-tap\b|--tap-[xy]\b|--tap-l[xy]\b/.test(cssText)) h.events = true;
     if (/--mp?[xy]\b/.test(cssText)) h.pointer = true;
+    // текст под фон (bgtone.js): тема пишет правила для светлого и тёмного фона — приложение меряет фон
+    if (/data-bg-tone\b|--bg-lum\b/.test(cssText)) h.tone = true;
     const L = settings?.layer;
     const lc = typeof L === "number" ? L : L && typeof L === "object" ? L.count : 0;
     if (Number.isFinite(lc) && lc >= 1) h.layer = { count: Math.min(64, Math.round(lc)), place: L?.place === "back" ? "back" : "front" };
+    const V = vizSpec(settings?.viz);
+    if (V) h.viz = V;
     const P = settings?.particles;
     if (P && typeof P === "object" && !Array.isArray(P)) {
       const list = [];
@@ -272,6 +312,7 @@ import { applyCfg, baseOf, bgKey, bgKinds, bgPosters, bgUrls, BUILTIN, feature, 
   // и интро при запуске. Сверху — выбор темы: по умолчанию текущая, рядом — остальные установленные, у которых
   // что-то есть. Под кнопкой в карточке — короткая сводка по текущей теме (paintIntro, имя оставлено старое).
   const fxOf = (id) => themeHooks[id]?.effects || [];
+  const toneOf = (id) => !!themeHooks[id]?.tone;
   const thName = (id) => {
     const t = cfg.themes.find((x) => x.id === id);
     if (t) return (t.author ? `${t.author} · ` : "") + t.name;
@@ -290,7 +331,7 @@ import { applyCfg, baseOf, bgKey, bgKinds, bgPosters, bgUrls, BUILTIN, feature, 
   let thDt = null;
   function openThemeSetup(id = cfg.style) {
     // в списке — текущая тема и все установленные, у которых есть эффекты или интро
-    const ids = [cfg.style, ...cfg.themes.map((t) => t.id).filter((x) => x !== cfg.style && (fxOf(x).length || introOf(x)))];
+    const ids = [cfg.style, ...cfg.themes.map((t) => t.id).filter((x) => x !== cfg.style && (fxOf(x).length || introOf(x) || toneOf(x)))];
     if (!ids.includes(id)) id = cfg.style;
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const sw = (label, checked, onChange, { hint = "", disabled = false, raw = false } = {}) => {
@@ -313,8 +354,34 @@ import { applyCfg, baseOf, bgKey, bgKinds, bgPosters, bgUrls, BUILTIN, feature, 
         body.append(row);
       }
       const fx = fxOf(id), it = introOf(id), animOff = document.documentElement.dataset.anim === "off";
-      if (!fx.length && !it) {
+      if (!fx.length && !it && !toneOf(id)) {
         body.append(el("p", "thsetempty", "У этой темы нет своих эффектов и интро"));
+      }
+      // текст под фон (bgtone.js): авто — по яркости обоев/обложки; или вручную, если авто ошиблось
+      if (toneOf(id)) {
+        const sec = el("div", "thsetsec");
+        sec.append(el("h4", "", "Текст под фон"));
+        const cur = cfg.s[id]?.tone === "light" || cfg.s[id]?.tone === "dark" ? cfg.s[id].tone : "auto";
+        const row = el("div", "chips thsettone");
+        for (const [v, label, hint] of [
+          ["auto", "Авто", "Тема сама подбирает цвет текста по яркости фона: обоев или обложки"],
+          ["dark", "Светлый текст", "Для тёмного фона"],
+          ["light", "Тёмный текст", "Для светлого фона"],
+        ]) {
+          const b = el("button", "chip" + (v === cur ? " active" : ""), label); b.type = "button"; b.title = hint;
+          b.onclick = () => {
+            const s = cfg.s[id];
+            if (s) { if (v === "auto") delete s.tone; else s.tone = v; }
+            applyCfg(); saveCfg(); paint(body);
+          };
+          row.append(b);
+        }
+        sec.append(row);
+        if (id === cfg.style && cur === "auto") {
+          const t = document.documentElement.dataset.bgTone;
+          if (t) sec.append(el("p", "status", t === "dark" ? "Сейчас фон тёмный — текст светлый" : "Сейчас фон светлый — текст тёмный"));
+        }
+        body.append(sec);
       }
       if (fx.length) {
         const sec = el("div", "thsetsec");
@@ -355,7 +422,7 @@ import { applyCfg, baseOf, bgKey, bgKinds, bgPosters, bgUrls, BUILTIN, feature, 
       sec.append(row);
       body.append(sec);
     };
-    thDt = openDetails({ title: "Настроить тему", sub: "Эффекты темы и интро при запуске", body: paint, onClose: () => { thDt = null; } });
+    thDt = openDetails({ title: "Настроить тему", sub: "Эффекты темы, текст под фон и интро при запуске", body: paint, onClose: () => { thDt = null; } });
   }
   window.openThemeSetup = openThemeSetup;
   document.getElementById("thSetBtn")?.addEventListener("click", () => openThemeSetup());
@@ -732,6 +799,8 @@ import { applyCfg, baseOf, bgKey, bgKinds, bgPosters, bgUrls, BUILTIN, feature, 
   }
 
   // перетащили в окно файл .wmt (события приходят из Rust — main.js, bg-drop)
+  // zip темы, который уже прочитан (userfonts.js: брошенный zip оказался темой, а не шрифтами)
+  window.wmtImportBytes = (bytes) => importSafe(bytes);
   window.wmtDrop = (files) => {
     const list = Array.isArray(files) ? files : [];
     // .wmt (текст или архив); .zip — только если это тема (в нём есть theme.wmt), иначе это не наш файл

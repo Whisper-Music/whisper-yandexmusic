@@ -1,4 +1,6 @@
-// Вывод на телевизор (DLNA / UPnP; Rust — dlna.rs): Настройки → Интеграции → «Подключение к телевизору».
+// Вывод на телевизор (DLNA / UPnP; Rust — dlna.rs). Выбирать телевизор — плагин «Телевизор» (Whisper-Music/whisper-plugins,
+// plugins/tv; разрешение «cast» → app/plugins.js → window.cast.scan / pick / off / state). Без плагина телевизор
+// не выбрать, и всё ниже спит. Здесь — только сам вывод.
 //
 // Как и свой движок (engine.js), это «плеер» со свойствами и событиями <audio>: core.js (makeAudio) создаёт его, пока
 // выбран телевизор, и дальше работает как с обычным — очередь, «Далее», перемотка, история, Discord и т. п. не знают,
@@ -24,6 +26,22 @@ import { play } from "./core.js";
   const coverOf = (t) => (t?.coverUri ? "https://" + String(t.coverUri).replace("%%", "400x400") : null);
   // Нет обложки Яндекса (свой трек, из архива) — телевизору та же заглушка, что в приложении (assets/cover-w.jpg,
   // белый знак приложения): один раз берём её байты через холст (JPEG 400×400); отдаёт её телевизору Rust (/c/…).
+  // своя обложка трека (owntracks.js, ymlocal://…/cover/…) — тоже байтами: телевизор адреса приложения не откроет
+  const imgBytes = (src) => new Promise((res) => {
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = c.height = 400;
+        c.getContext("2d").drawImage(im, 0, 0, 400, 400);
+        c.toBlob((b) => (b ? b.arrayBuffer().then((a) => res(Array.from(new Uint8Array(a))), () => res(null)) : res(null)), "image/jpeg", 0.9);
+      } catch { res(null); }
+    };
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+  const artOf = async (t) => { const own = window.studioCover?.(t?.id); return (own && (await imgBytes(own))) || placeholderArt(); };
   let artP = null;
   const placeholderArt = () => (artP ||= new Promise((res) => {
     const im = new Image();
@@ -123,6 +141,7 @@ import { play } from "./core.js";
       this._dur = durHint > 0 ? durHint : NaN;
       this._meta = metaOf(t);
       this._key = String(t?.id ?? "");
+      this._t = t;
     }
     play() {
       if (!this._track) return Promise.reject(Object.assign(new Error("нет трека"), { name: "NotSupportedError" }));
@@ -160,7 +179,7 @@ import { play } from "./core.js";
       if (!dev) throw Object.assign(new Error("телевизор не подключён"), { name: "Error" });
       this.paused = false; this._emit("play");
       try {
-        const art = m.cover ? null : await placeholderArt();
+        const art = m.cover ? null : await artOf(this._t);
         if (my !== this._req) throw Object.assign(new Error("устарело"), { name: "AbortError" });
         this._tok = await invoke("dlna_cast", {
           device: dev.id, kind: tr.kind, id: tr.id, key: this._key || null, quality: tr.quality || null,
@@ -203,7 +222,7 @@ import { play } from "./core.js";
       const local = got.has(id) || !!window.appCache?.has(id);
       const m = metaOf(nx);
       try {
-        const art = m.cover ? null : await placeholderArt();
+        const art = m.cover ? null : await artOf(nx);
         const tok = await invoke("dlna_next", {
           after: this._tok, kind: local ? "local" : "ym", id, key: id, quality: window.ymQuality?.() || "high",
           title: m.title, artist: m.artist, album: m.album || null, cover: m.cover || null, art,
@@ -314,41 +333,22 @@ import { play } from "./core.js";
     scanning = false; scanned = true; paint();
   }
 
-  // ---------- карточка «Телевизор» ----------
+  // ---------- состояние для плагина «Телевизор» ----------
+  // плагин слушает whisper:cast (app/plugins.js → событие "cast") и спрашивает state()
+  const state = () => ({
+    device: dev ? { id: dev.id, name: dev.name, model: dev.model || "" } : null,
+    found: found.map((d) => ({ id: d.id, name: d.name, model: d.model || "" })),
+    scanning, scanned, last: last.name || "",
+  });
   function paint() {
-    const box = $c("castList");
-    if (box) {
-      box.textContent = "";
-      const list = dev && !found.some((f) => f.id === dev.id) ? [dev, ...found] : found;
-      for (const d of list) {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "outdev"; b.setAttribute("role", "radio");
-        const on = dev?.id === d.id;
-        b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false");
-        const dot = document.createElement("i"); dot.className = "odot";
-        const t = document.createElement("span"); t.className = "olbl"; t.textContent = d.name;
-        t.setAttribute("data-noi18n", "");
-        b.append(dot, t);
-        if (d.model && d.model !== d.name) { const s = document.createElement("small"); s.textContent = d.model; s.setAttribute("data-noi18n", ""); b.append(s); }
-        b.onclick = () => (on ? off() : pick(d));
-        box.append(b);
-      }
-    }
-    const btn = $c("castScan");
-    if (btn) { btn.disabled = scanning; btn.textContent = scanning ? "Поиск…" : "Найти телевизоры"; }
-    if ($c("castOff")) $c("castOff").hidden = !dev;
-    const note = $c("castNote");
-    if (note) {
-      note.textContent = scanning ? "Поиск в сети…"
-        : dev ? `Звук идёт на «${dev.name}»`
-        : found.length ? "Найденные устройства:"
-        : scanned ? "Не найдено. Телевизор должен быть включён и в той же сети."
-        : last.name ? `Прошлое подключение — «${last.name}»` : "";
-    }
     document.documentElement.classList.toggle("casting", !!dev);
+    document.dispatchEvent(new CustomEvent("whisper:cast"));
   }
-  $c("castScan")?.addEventListener("click", scan);
-  $c("castOff")?.addEventListener("click", off);
+  Object.assign(window.cast, {
+    state, scan: async () => { await scan(); return state(); },
+    pick: (id) => { const d = found.find((f) => f.id === id) || (dev?.id === id ? dev : null); if (!d) throw new Error("телевизор не найден — поищи ещё раз"); pick(d); return state(); },
+    off: async () => { await off(); return state(); },
+  });
   paint();
   window.castOff = off;
 })();

@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "plugwidget",
+  "description": "Окна виджетов плагинов на рабочем столе (plugwidget.html, plugwin.rs): узнать свой плагин, передать его сообщения главному окну, перетащить и закрыть окно. Сам плагин внутри — в песочнице без доступа к командам.",
+  "windows": ["plugw-*"],
+  "local": true,
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "allow-plugw-hello",
+    "allow-plugw-up",
+    "allow-plugw-close"
+  ]
+}

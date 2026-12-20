@@ -83,6 +83,7 @@ function trackMenuBuild(t, ctx) {
   if (isStudio(t.id) || isShared(t.id)) {
     if (bottom) { menuSpeed(); menuSep(); }
     if (isStudio(t.id)) window.Whisper?.ui.trackMenu.build(t, ctx);     // у чужой версии пунктов модулей нет
+    if (isStudio(t.id)) window.adhdMenu?.(t);      // мини-альбом — и из своего трека (похожие по исходнику или названию)
     // свой трек в плейлисте Яндекса (library/pllocal.js): убрать его оттуда, файл останется
     if (ctx?.local) menuItem(ICON.remove, "Убрать из плейлиста", () => plLocalDrop(ctx.kind, ctx.local, t), { danger: true });
     menuSep();
@@ -96,6 +97,7 @@ function trackMenuBuild(t, ctx) {
   if (bottom) menuSpeed();
   if (roomed || bottom) menuSep();
   if (window.playNext && String(t.id) !== String(queue[current]?.id)) menuItem(ICON.playNext, "Играть следующим", () => window.playNext(t));
+  window.adhdMenu?.(t);          // player/adhd.js: мини-альбом — этот трек и похожие по кругу
   menuItem(ICON.plAdd, "Добавить в плейлист", () => trackMenuPlaylists(t, ctx), { keep: true, arrow: true });
   window.Whisper?.ui.trackMenu.build(t, ctx);   // пункты общих модулей («Сохранить в архив», core/archive.js) — в одной группе с плейлистами
   if (ctx) {

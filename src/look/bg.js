@@ -43,9 +43,12 @@ function setBgBlob(blob, st = cfg.style) {
     videoFrame(url).then((c) => new Promise((r) => c.toBlob(r, "image/jpeg", 0.8))).then((b) => {
       if (!b || bgUrls[st] !== url) return;
       bgPosters[st] = URL.createObjectURL(b);
-      if (st === cfg.style) $("#drop").style.setProperty("--drop-img", `url("${bgPosters[st]}")`);
+      if (st === cfg.style) { $("#drop").style.setProperty("--drop-img", `url("${bgPosters[st]}")`); window.applyBgTone?.(); }
     }).catch(() => {});
   }
+  // тон фона (bgtone.js) — по новым обоям: обои грузятся позже applyCfg (при запуске — из IndexedDB), а у видео кадр
+  // появляется ещё позже (выше) — без этого тема со «Текстом под фон» оставалась светлой на тёмных обоях
+  if (st === cfg.style) queueMicrotask(() => window.applyBgTone?.());
 }
 
 // ---------- видеообои (mp4 / webm, в т.ч. из Wallpaper Engine) ----------
@@ -295,6 +298,8 @@ window.__TAURI__.event?.listen("bg-drop", async (e) => {
   drop.classList.remove("over");
   window.dropHint?.(false);
   const files = e.payload?.files;
+  if (window.plugDrop?.(files)) return;         // плагин .wplug (app/plugins.js) — окно «Установить плагин?»
+  if (window.fontDrop?.(files)) return;         // шрифты .ttf/.otf или zip с ними (userfonts.js); zip темы он отдаст теме
   if (window.wmtDrop?.(files)) return;          // файл темы .wmt (theme.js) — принимается на любой странице
   if (window.dropAudio?.(files)) return;        // трек (dropin.js) — на любой странице, и в настройках тоже
   if (onSettings()) { loadNativeBg(files); return; }

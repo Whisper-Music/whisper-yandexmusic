@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Виджет</title>
+  <!-- окно виджета плагина на рабочем столе (plugwin.rs): полоска для перетаскивания + песочница плагина -->
+  <script src="app/tt.js"></script>
+  <link rel="stylesheet" href="windows/plugwidget.css" />
+  <script src="i18n/en.js"></script>
+  <script src="i18n/i18n.js"></script>
+  <script src="windows/plugwidget.js" defer></script>
+</head>
+<body>
+  <div class="bar" id="bar" data-tauri-drag-region>
+    <span class="name" id="name" data-tauri-drag-region data-noi18n></span>
+    <button type="button" class="x" id="close" title="Убрать с рабочего стола" aria-label="Убрать с рабочего стола">
+      <svg viewBox="0 0 24 24" width="12" height="12"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <iframe id="pw" sandbox="allow-scripts" referrerpolicy="no-referrer" title=""></iframe>
+</body>
+</html>

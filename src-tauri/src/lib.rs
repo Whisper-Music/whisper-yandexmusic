@@ -55,6 +55,11 @@ mod perf;
 #[cfg(desktop)]
 #[path = "../../src/core/rust/obs.rs"]
 mod obs;
+mod plugins;
+mod plugwin;
+mod radio;
+// сеть плагинов только в интернет: проверка всех адресов DNS (plugin_fetch, радио)
+mod netguard;
 #[cfg(desktop)]
 mod power;
 mod proxy;
@@ -65,6 +70,10 @@ mod sleep;
 mod studio;
 mod theme;
 mod tone;
+#[cfg(desktop)]
+mod watch;
+#[cfg(desktop)]
+mod dock;
 mod themelib;
 #[cfg(desktop)]
 mod thumbbar;
@@ -109,6 +118,9 @@ fn nav_allowed(webview: &tauri::Webview, url: &tauri::Url) -> bool {
         "main" => app_page(url) || auth::mobile_nav(webview, url),
         #[cfg(desktop)]
         "main" | "mini" | "notify" => app_page(url),
+        // окна виджетов плагинов (plugwin.rs) — только своя страница plugwidget.html; плагин внутри — в iframe
+        #[cfg(desktop)]
+        l if plugwin::plugin_of(l).is_some() => app_page(url),
         "yandex-auth" => auth::auth_nav_allowed(url),
         _ => false,
     }
@@ -187,6 +199,26 @@ macro_rules! commands {
             studio::drop_audio_archive,
             studio::studio_save,
             studio::studio_list,
+            studio::studio_cover_fetch,
+            studio::studio_cover_save,
+            studio::studio_save_audio,
+            plugins::plugin_list,
+            plugins::plugin_check,
+            plugins::plugin_install,
+            plugins::plugin_enable,
+            plugins::plugin_remove,
+            plugins::plugin_grant,
+            plugins::plugin_fetch,
+            plugins::pluginlib_fetch,
+            // интернет-радио плагинов (radio.rs, app/plugradio.js)
+            radio::radio_open,
+            radio::radio_read,
+            radio::radio_close,
+            plugwin::plugin_widget,
+            plugwin::plugw_hello,
+            plugwin::plugw_up,
+            plugwin::plugw_down,
+            plugwin::plugw_close,
             studio::studio_update,
             studio::studio_delete,
             studio::studio_export,
@@ -205,6 +237,7 @@ macro_rules! commands {
             whisper::friends::wa_user_profile,
             whisper::friends::wa_image,
             whisper::profile::wa_my_profile,
+            whisper::profile::wa_my_subscription,
             whisper::profile::wa_my_nickname,
             whisper::profile::wa_my_avatar,
             whisper::profile::wa_my_avatar_remove,
@@ -273,6 +306,9 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init());
+    // iPhone: звук в фоне, экран блокировки, наушники и сеть — Swift (plugins/whisper-ios), на Android это MainActivity.kt
+    #[cfg(target_os = "ios")]
+    let builder = builder.plugin(tauri_plugin_whisper_ios::init());
     #[cfg(desktop)]
     let builder = shell::plugins(builder);
     #[cfg(desktop)]
@@ -283,6 +319,16 @@ pub fn run() {
         shell::win_close,
         shell::win_drag,
         shell::win_set_fullscreen,
+        // автоматизация плагинов (watch.rs): программы из списка плагина, вернуть окно
+        watch::proc_watch,
+        watch::win_show,
+        // окна других программ у краёв главного окна (dock.rs)
+        dock::dock_start,
+        dock::dock_attach,
+        dock::dock_detach,
+        dock::dock_layout,
+        dock::dock_list,
+        dock::dock_find,
         shell::tray_playing,
         shell::tray_lang,
         shell::tray_icon,
@@ -397,6 +443,26 @@ pub fn run() {
             let app = ctx.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 responder.respond(download::serve_local(&app, &request));
+            });
+        })
+        // Файлы плагинов (wplug://localhost/<id>/…, на Windows и Android — http://wplug.localhost/…) для их песочницы
+        // в главном окне и в окнах виджетов (только файлы своего плагина); со своей строгой CSP (plugins.rs).
+        // Другим окнам — нет.
+        .register_asynchronous_uri_scheme_protocol("wplug", |ctx, request, responder| {
+            let label = ctx.webview_label().to_string();
+            let only = plugwin::plugin_of(&label).map(str::to_string);
+            if label != "main" && only.is_none() {
+                responder.respond(
+                    tauri::http::Response::builder()
+                        .status(tauri::http::StatusCode::FORBIDDEN)
+                        .body(Vec::new())
+                        .unwrap_or_default(),
+                );
+                return;
+            }
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(plugins::serve(&app, &request, only.as_deref()));
             });
         })
         .setup(|app| {

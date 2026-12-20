@@ -39,7 +39,7 @@ import { effRepeat, modesActive } from "./modes.js";
   function kindOf(t) {
     const id = String(t?.id ?? "");
     if (!id || t._room || isShared(id)) return null;       // чужая версия по ссылке, трек комнаты — не наш файл
-    const rep = !isStudio(id) && window.studioReplacement?.(id);      // своя замена трека (studio.js) — меряем её файл
+    const rep = !isStudio(id) && window.studioReplacement?.(id);      // своя замена трека (owntracks.js) — меряем её файл
     if (rep) return { kind: "local", id: rep };
     if (isStudio(id) || got.has(id) || window.appCache?.has(id)) return { kind: "local", id };
     return /^\d+$/.test(id) ? { kind: "ym", id } : null;

@@ -97,6 +97,16 @@ async function waveMoreRun() {
       if (k) await new Promise((r) => setTimeout(r, 1500 * k));
       if (wave.queue !== q || !wave.on) return false;
       try {
+        // станция плагина (app/plugwave.js): треки присылает плагин, сессии Яндекса нет
+        if (wave.seed.startsWith("plug:")) {
+          const got = (await window.plugWave?.(wave.seed, q.map((t) => String(t.id)))) || [];
+          const add = got.filter((t) => !have.has(String(t.id)) && !dislikedIds.has(String(t.id)) && !artistBanned(t));
+          if (wave.queue !== q) return false;
+          for (const t of add) have.add(String(t.id));
+          q.push(...add);
+          added = add.length;
+          continue;
+        }
         let r;
         if (wave.session && k === 0) {
           r = await ym("rotor_tracks", { id: wave.session, json: { queue: [String(q[q.length - 1].id)] } });
@@ -121,6 +131,22 @@ async function waveMoreRun() {
 }
 
 async function waveStart(autoplay = true) {
+  // станция плагина: первые треки — от плагина; плагина нет или выключен — обычная «Моя волна»
+  if (wave.seed.startsWith("plug:")) {
+    const got = await (window.plugWave?.(wave.seed, []) ?? null);
+    if (got === null) { Object.assign(wave, { seed: DEFAULT_SEED, name: "" }); updateStBtn(); }
+    else {
+      const tracks = got.filter((t) => !dislikedIds.has(String(t.id)) && !artistBanned(t));
+      if (!tracks.length) throw new Error("станция плагина не прислала треков");
+      if (!autoplay && current !== -1) return;
+      Object.assign(wave, { on: true, session: null, batch: null, queue: tracks, pos: -1 });
+      playCtx = "wave";
+      queue = tracks;
+      if (autoplay) play(0);
+      else { current = 0; needLoad = true; showTrack(tracks[0]); }
+      return;
+    }
+  }
   const r = await ym("rotor_new", { json: { seeds: [wave.seed], includeTracksInResponse: true } });
   const session = r.radioSessionId;
   const okT = (t) => !dislikedIds.has(String(t.id)) && !artistBanned(t);       // и без авторов из «Не рекомендуются»
@@ -206,7 +232,7 @@ async function loadStations(force = false) {
   }
   if (!seen) throw (gr.reason || ws.reason || new Error("сервер вернул пустой список"));
   stations.groups = groups; stations.loaded = true;
-  if (!groups[stations.tab]) stations.tab = GROUPS.map((g) => g[0]).find((t) => groups[t]) || Object.keys(groups)[0];
+  if (!groups[stations.tab] && !/^(plug:|radio$)/.test(stations.tab)) stations.tab = GROUPS.map((g) => g[0]).find((t) => groups[t]) || Object.keys(groups)[0];
 }
 function stationsMessage(text, retry) {
   $("#stChips").innerHTML = "";
@@ -231,6 +257,17 @@ function renderStations() {
   for (const [type, label] of all) {
     if (stations.groups[type]) chips.append(mk(label, stations.tab === type, () => { stations.tab = type; renderStations(); }));
   }
+  // разделы плагинов (app/plugwave.js) — вкладками после своих, «Радио» (станции плагинов, app/plugradio.js) — первой;
+  // вкладка пропала (плагин выключен) — назад к жанрам
+  const ps = window.plugWaveSections?.() || [];
+  const radio = window.plugRadioSection?.();
+  if (radio) ps.unshift({ ...radio, plugin: "" });
+  if ((stations.tab.startsWith("plug:") || stations.tab === "radio") && !ps.some((s) => s.key === stations.tab)) stations.tab = stations.groups.genre ? "genre" : Object.keys(stations.groups)[0] || "genre";
+  for (const s of ps) {
+    const c = mk(s.title, stations.tab === s.key, () => { stations.tab = s.key; renderStations(); });
+    if (s.plugin) c.title = `Плагин «${s.plugin}»`;
+    chips.append(c);
+  }
   const grid = $("#stGrid"); grid.innerHTML = "";
   // играет «Моя волна по скачанным» (волна не загрузилась без сети) — она первой в списке, отмечена
   if (offWaveOn()) {
@@ -248,9 +285,19 @@ function renderStations() {
   // Закреплённые жанры и настроения — первой строкой на любой вкладке. Звёздочка появляется у пункта при
   // наведении (у закреплённого видна всегда): щелчок по ней закрепляет или открепляет, волну не переключает.
   const pill = (s, pinned) => {
+    // станция радио (plugradio.js): своё действие, без звёздочки — её не закрепить как волну
+    if (s.pick) {
+      const b = document.createElement("button");
+      b.className = "pill" + (s.active ? " active" : "") + (s.reset ? " reset" : "");
+      b.textContent = s.name;
+      if (s.plugin) b.title = `Радио от плагина «${s.plugin}»`;
+      b.onclick = () => { setStations(false); s.pick(); };
+      return b;
+    }
     const b = document.createElement("button");
     b.className = "pill" + (s.seed === wave.seed ? " active" : "") + (pinned ? " pinned" : "");
     b.textContent = s.name; b.onclick = () => pickStation(s.seed, s.name);
+    if (s.plugin) b.title = `Станция плагина «${s.plugin}»`;
     const on = stPinned(s.seed);
     const st = document.createElement("i");
     st.className = "ststar" + (on ? " on" : ""); st.textContent = on ? "★" : "☆";
@@ -264,8 +311,13 @@ function renderStations() {
     for (const s of stPins) grid.append(pill(s, true));
     const br = document.createElement("i"); br.className = "stbreak"; grid.append(br);
   }
-  for (const s of stations.groups[stations.tab] || []) grid.append(pill(s, false));
+  const items = stations.tab.startsWith("plug:") || stations.tab === "radio" ? ps.find((s) => s.key === stations.tab)?.items || [] : stations.groups[stations.tab] || [];
+  for (const s of items) grid.append(pill(s, false));
 }
+// плагин поставил или убрал свой раздел — список открыт: перерисовать
+document.addEventListener("whisper:wavesections", () => { if (!$("#stations").hidden && stations.loaded) { renderStations(); fitStations(); } });
+// радио включилось / выключилось / сменило станцию — подпись кнопки и открытый список
+document.addEventListener("whisper:radio", () => { updateStBtn(); if (!$("#stations").hidden && stations.loaded) { renderStations(); fitStations(); } });
 // закреплённые станции волны: [{ seed, name }], localStorage ym_wave_pins (свои у каждого аккаунта)
 const stPins = lsList("ym_wave_pins")
   .filter((x) => x && typeof x.seed === "string" && /^[\w-]+:[\w.-]+$/.test(x.seed) && typeof x.name === "string" && x.name)
@@ -294,14 +346,15 @@ function updateStBtn() {
     return;
   }
   const open = !$("#stations").hidden;
-  const label = offWaveOn() ? "По скачанным · сменить"
+  const rn = window.radioNow?.();
+  const label = rn ? `Радио «${rn.name}» · сменить` : offWaveOn() ? "По скачанным · сменить"
     : wave.album ? `Моя волна по «${wave.album.title || "альбому"}»` : wave.name ? `${wave.name} · сменить` : "Жанры и настроения";
   const lbl = document.createElement("span"); lbl.className = "lbl"; lbl.textContent = open ? "Закрыть список" : label;
   $("#stBtn").replaceChildren(lbl);
   $("#stBtn").title = open ? "" : label;
   $("#stBtn").classList.toggle("album", !!wave.album && !open);
   $("#stWrap").classList.toggle("album", !!wave.album);
-  const custom = !!(wave.name || wave.album);
+  const custom = !rn && !!(wave.name || wave.album);
   $("#stReset").hidden = !custom;
   $("#stWrap").classList.toggle("has-reset", custom);
 }
@@ -371,6 +424,7 @@ async function onQueueEnd() {
 $("#stBtn").onclick = async () => {
   if (roomGuest()) { window.roomCli?.stBtn?.(); return; }
   const open = $("#stations").hidden;
+  if (open && window.radioNow?.()) stations.tab = "radio";      // играет радио — список открывается на нём
   setStations(open);
   if (!open) return;
   if (stations.loaded) { renderStations(); fitStations(); } else await openStationsList();

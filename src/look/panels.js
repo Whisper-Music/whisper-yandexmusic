@@ -1,6 +1,7 @@
 // Настройки → Интерфейс → «Панели»: список кнопок боковой панели. ≡ — перетащить (порядок), глазик — показать/скрыть.
-// Порядок и скрытые — localStorage ym_side { order: [id], hide: [id] }. «Статистика» и «Студия» включаются своими
-// модулями (listenstats.js — #statsBtnOn, studio.js — #stuOn): глазик просто переключает их флажки, хранят они сами.
+// Порядок и скрытые — localStorage ym_side { order: [id], hide: [id] }. «Статистика» включается своим модулем
+// (listenstats.js — #statsBtnOn): глазик просто переключает её флажок. Кнопки плагинов (.plugnav, app/plugins.js) —
+// после всех, показываются, пока плагин включён.
 // «Настройки» скрыть нельзя — иначе до них не добраться (themeguard ждёт их в обязательном минимуме).
 (() => {
   const $p = (id) => document.getElementById(id);
@@ -16,14 +17,13 @@
     { id: "statsBtn", label: "Статистика", flag: "statsBtnOn" },
     { id: "radarBtn", label: "Радар новинок" },
     { id: "settingsBtn", label: "Настройки", lock: true },
-    { id: "studioBtn", label: "Студия", flag: "stuOn" },
     { id: "friendsBtn", label: "Друзья" },
   ];
   const byId = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
   // Стартовая страница — галочка в строке кнопки (одна на весь список). localStorage ym_start: wave | likes | stats |
-  // radar | studio | friends (main.js → startPage). Кнопку спрятали — при запуске откроется «Моя волна».
+  // radar | friends (main.js → startPage). Кнопку спрятали — при запуске откроется «Моя волна».
   const START = "ym_start";
-  const START_OF = { wave: "wave", likes: "likes", statsBtn: "stats", radarBtn: "radar", studioBtn: "studio", friendsBtn: "friends" };
+  const START_OF = { wave: "wave", likes: "likes", statsBtn: "stats", radarBtn: "radar", friendsBtn: "friends" };
   const startNow = () => { let v = "wave"; try { v = localStorage.getItem(START) || "wave"; } catch {} return Object.values(START_OF).includes(v) ? v : "wave"; };
   const setStart = (v) => { try { localStorage.setItem(START, v); } catch {} };
   let st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
@@ -42,6 +42,7 @@
   function applySide() {
     const sp = side.querySelector(":scope > .spacer");
     for (const id of order()) { const el = node(id); if (el && el.parentElement === side) side.insertBefore(el, sp); }
+    for (const el of side.querySelectorAll(":scope > .plugnav")) side.insertBefore(el, sp);
     for (const it of ITEMS) if (!it.flag) node(it.id)?.classList.toggle("sidehide", !it.lock && hidden.has(it.id));
   }
 

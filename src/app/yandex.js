@@ -110,7 +110,7 @@ import { setVol } from "../player/volume.js";
     provider: P, id: r.id, title: r.title, version: r.version,
     artists: (r.artists || []).map((a) => ({ id: a.id, name: a.name })),
     album: r.albums?.[0] ? { id: r.albums[0].id, title: r.albums[0].title } : null,
-    cover: tpl(r.coverUri || r.albums?.[0]?.coverUri), durationMs: r.durationMs,
+    cover: window.studioCover?.(r.id) || tpl(r.coverUri || r.albums?.[0]?.coverUri), durationMs: r.durationMs,
     explicit: r.contentWarning === "explicit" || r.explicit === true, available: r.available !== false, raw: r,
   });
   const toArtist = (r) => ({ provider: P, id: r.id, name: r.name, cover: tpl(r.cover?.uri || r.ogImage), description: r.description?.text, raw: r });
@@ -344,7 +344,7 @@ import { setVol } from "../player/volume.js";
   function label() {
     if (wave.on) return wave.album ? `волна по «${wave.album.title}»` : wave.name ? `волна «${wave.name}»` : "Моя волна";
     if (shuffled()) return "случайный порядок";
-    return { likes: "из лайков", album: "из альбома", playlist: "из плейлиста" }[playCtx] || "";
+    return { likes: "из лайков", album: "из альбома", playlist: "из плейлиста", adhd: "мини-альбом по кругу" }[playCtx] || "";
   }
   W.queue.bind({
     list: () => queue,
@@ -444,7 +444,7 @@ import { setVol } from "../player/volume.js";
       return { el: sec, open: () => goTop(show), shown: () => !sec.hidden };
     },
     // послушать треки альбома архива (друг поделился своим публичным альбомом): номер в плеере — «wa-<трек>»,
-    // играет файл архива (core/archive.js, waShared) — как версия по ссылке-приглашению (studio.js → studioOpenShared).
+    // играет файл архива (core/archive.js, waShared) — как версия по ссылке-приглашению (library/ownshare.js → studioOpenShared).
     // tracks — [{ id (uuid), title, durationMs }], o — { author, album (uuid) }
     playArchive: (tracks, start = 0, o = {}) => {
       const U = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

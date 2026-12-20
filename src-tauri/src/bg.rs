@@ -24,6 +24,8 @@ fn limit_for(kind: &str) -> Option<u64> {
         "theme" => 64 * MB,  // файл темы .wmt (wmt.js MAX_FILE)
         "video" => 500 * MB, // видеообои (main.js VIDEO_MAX_BYTES)
         "audio" => 100 * MB, // трек, перетащенный в окно (dropin.js: послушать в окне выбора; как MAX_TRACK_UPLOAD архива)
+        "font" => 100 * MB,  // шрифт или zip со шрифтами (look/userfonts.js: MAX_ZIP)
+        "plugin" => 40 * MB, // плагин .wplug (app/plugins.js; распакованное — ≤30 МБ, plugins.rs MAX_TOTAL)
         _ => return None,
     })
 }

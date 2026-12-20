@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pluginlib-fetch"
+description = "Enables the pluginlib_fetch command without any pre-configured scope."
+commands.allow = ["pluginlib_fetch"]
+
+[[permission]]
+identifier = "deny-pluginlib-fetch"
+description = "Denies the pluginlib_fetch command without any pre-configured scope."
+commands.deny = ["pluginlib_fetch"]

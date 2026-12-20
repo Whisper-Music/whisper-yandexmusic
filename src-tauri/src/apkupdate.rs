@@ -118,7 +118,9 @@ pub async fn update_check(app: AppHandle, pending: State<'_, Pending>) -> Result
     }
     let body = resp.bytes().await.map_err(|e| format!("нет связи с GitHub: {e}"))?;
     let rel: Release = serde_json::from_slice(&body).map_err(|e| format!("непонятный ответ GitHub: {e}"))?;
-    let apk = rel.assets.iter().find(|a| a.name.ends_with(".apk") && a.name.contains("android"));
+    // iOS: свой файл выпуска — .ipa; поставить его приложение само не может (SideStore / AltStore), поэтому
+    // на айфоне только сообщаем о новой версии и ведём на страницу выпуска (can_install: false)
+    let apk = rel.assets.iter().find(|a| if cfg!(target_os = "ios") { a.name.ends_with(".ipa") } else { a.name.ends_with(".apk") && a.name.contains("android") });
     let found = newer(&rel.tag_name, &current) && apk.is_some();
     let version = rel.tag_name.trim_start_matches('v').to_string();
     *pending.0.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -132,7 +134,7 @@ pub async fn update_check(app: AppHandle, pending: State<'_, Pending>) -> Result
         version: found.then_some(version),
         notes: if found { rel.body.unwrap_or_default().chars().take(4000).collect() } else { String::new() },
         date: rel.published_at.unwrap_or_default().chars().take(10).collect(),
-        can_install: true,
+        can_install: cfg!(target_os = "android"),
         page: RELEASES_PAGE,
     })
 }

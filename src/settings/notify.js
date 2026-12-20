@@ -78,21 +78,21 @@ import { invoke } from "../app/base.js";
     };
     return { accent: hex(cs.getPropertyValue("--accent").trim()), accent2: hex(cs.getPropertyValue("--accent2").trim()) };
   }
-  async function show(kind, title, body) {
+  async function show(kind, title, body, act = null) {
     let t = String(title || "Whisper"), b = String(body || "");
     if (st.info === "short") b = SHORT[kind] || "";
     else if (st.info === "none") { t = "Whisper"; b = "Новое уведомление"; kind = "test"; }
-    const played = await invoke("notify_show", { note: { kind, title: t, body: b, corner: st.corner, sound: st.sound, ...accent() } });
+    const played = await invoke("notify_show", { note: { kind, title: t, body: b, corner: st.corner, sound: st.sound, act, ...accent() } });
     if (st.sound && !played) beep();
   }
-  // { kind, title, body } → true — показано
-  window.sysNotify = async ({ kind, title, body } = {}) => {
+  // { kind, title, body, act } → true — показано; act — что открыть по щелчку (radar.js: album:<id> | radar)
+  window.sysNotify = async ({ kind, title, body, act } = {}) => {
     if (!st.on || !KINDS.includes(kind) || !st[kind]) return false;
     if (!st.always && kind !== "release" && !away()) return false;
     const t = `${title}\n${body}`;
     if (t === lastText && Date.now() - lastAt < 4000) return false;
     lastText = t; lastAt = Date.now();
-    try { await show(kind, title, body); return true; }
+    try { await show(kind, title, body, typeof act === "string" ? act : null); return true; }
     catch (e) { console.warn("Уведомление не показано:", e?.message || e); return false; }
   };
   const test = () => show("test", "Whisper", "Так выглядят уведомления: друг зовёт в комнату или подмигивает тебе");

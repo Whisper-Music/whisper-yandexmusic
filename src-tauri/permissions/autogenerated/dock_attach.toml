@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dock-attach"
+description = "Enables the dock_attach command without any pre-configured scope."
+commands.allow = ["dock_attach"]
+
+[[permission]]
+identifier = "deny-dock-attach"
+description = "Denies the dock_attach command without any pre-configured scope."
+commands.deny = ["dock_attach"]

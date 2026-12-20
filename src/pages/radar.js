@@ -131,7 +131,7 @@ function paintDot(mine) {
   let dot = b.querySelector(".rddot");
   if (has && !dot) { dot = h("i", "rddot"); dot.setAttribute("aria-hidden", "true"); b.append(dot); }
   else if (!has && dot) dot.remove();
-  b.title = has ? "Радар новинок — есть новые релизы" : "";
+  b.title = has ? "Радар новинок — есть новые релизы" : "Радар новинок";      // пустая подсказка стирала подпись свёрнутой панели
 }
 function markSeen(items) {
   const s = seenState();
@@ -162,7 +162,9 @@ async function check(force = false) {
     ? (soon ? `Скоро выйдет ${typeWord(a)} «${a.title}» — ${dayText(a)}` : `Вышел ${typeWord(a)} «${a.title}»`)
     : `${artistsOf(a)} — «${a.title}» и ещё ${fresh.length - 1}`;
   let shown = false;
-  try { shown = !!(await window.sysNotify?.({ kind: "release", title, body })); } catch {}
+  // щелчок по уведомлению: одна новинка — её альбом, несколько — «Радар новинок» (notify-open ниже)
+  const act = fresh.length === 1 ? `album:${a.id}` : "radar";
+  try { shown = !!(await window.sysNotify?.({ kind: "release", title, body, act })); } catch {}
   // карточка не появилась (браузерная версия, ошибка окна уведомлений) — подсказка в окне; выключил сам — тишина
   const nt = ls.get("ym_notify", {}) || {};
   if (!shown && nt.on !== false && nt.release !== false) showToast(`${title}: ${body}`, 8000, { action: { label: "Открыть", fn: () => goTop(() => showRadar()) } });
@@ -386,3 +388,11 @@ paintDot(cached("mine"));
 window.radar = { open: () => goTop(() => showRadar()), check, data: (k = "mine", force = false) => get(k, force) };
 
 export { showRadar };
+
+// щелчок по уведомлению о новинке (notifywin.js → notify_ctl → событие notify-open): окно уже показано — открыть, что вышло
+window.__TAURI__?.event?.listen("notify-open", (e) => {
+  const a = String(e.payload || "");
+  const m = a.match(/^album:(\d{1,15})$/);
+  if (m) navigate(() => showAlbum(m[1]));
+  else if (a === "radar") goTop(() => showRadar());
+});

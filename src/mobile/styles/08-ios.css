@@ -1,0 +1,38 @@
+/* iPhone (html.ios — mobile.js). Отступы под чёлку / Dynamic Island / полосу «Домой» уже берёт 01-layout.css из
+   env(safe-area-inset-*) — WKWebView отдаёт их сам (viewport-fit=cover в index.html). Здесь — особенности iOS. */
+
+/* iOS увеличивает страницу, если у поля ввода шрифт меньше 16px, и не возвращает обратно */
+html.ios input, html.ios textarea, html.ios select { font-size: max(16px, 1em); }
+
+/* долгое нажатие — наше меню трека, а не системная лупа / «Скопировать» / превью ссылки */
+html.ios body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.ios input, html.ios textarea, html.ios [contenteditable], html.ios .lyrics, html.ios .lyrics * {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
+html.ios * { -webkit-tap-highlight-color: transparent; }
+
+/* резиновая прокрутка всего окна тянет за собой нижнюю панель и плеер — оставляем её только спискам */
+html.ios, html.ios body { overscroll-behavior: none; }
+
+/* Громкость на iPhone — только кнопками телефона: WebKit не даёт странице менять громкость (audio.volume — всегда 1).
+   Визуализатор, нормализация, плавные переходы и выбор устройства держатся на звуковом графе или громкости —
+   на iOS их нет (player/core.js → vizWanted), поэтому и настроек не показываем. Устройство выбирается в Пункте управления. */
+html.ios #volWrap,
+html.ios #vizCard, html.ios #normCard, html.ios #xfCard, html.ios #outCard,
+html.ios #viz, html.ios #vizFsBtn { display: none !important; }
+
+/* «Назад» свайпом от левого края (mobile/ios.js): стрелка выезжает за пальцем */
+.ios-back {
+  position: fixed; left: 0; top: 50%; z-index: 9000;
+  width: 40px; height: 40px; margin-top: -20px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 28px; line-height: 1; color: var(--on-accent, #fff);
+  background: color-mix(in srgb, var(--accent) 85%, transparent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / .35);
+  pointer-events: none; opacity: 0;
+  transform: translateX(calc(-48px + var(--k, 0) * 60px)) scale(calc(.6 + var(--k, 0) * .4));
+}
+.ios-back.on { opacity: calc(.35 + var(--k, 0) * .65); }
+.ios-back.go { background: var(--accent); }
+:root[data-anim="on"] .ios-back:not(.on) { transition: opacity .18s, transform .18s; }
+:root[data-base="royal"] .ios-back, :root[data-base="steam"] .ios-back { border-radius: 4px; }

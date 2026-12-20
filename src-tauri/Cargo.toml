@@ -1,6 +1,6 @@
 [package]
 name = "yandex-desktop"
-version = "1.2.7"
+version = "1.3.0"
 description = "Yandex Music — Whisper Edition"
 authors = ["you"]
 edition = "2021"
@@ -33,11 +33,22 @@ sha2 = "0.11"
 tokio = { version = "1", default-features = false, features = ["sync", "time"] }
 # ссылки whisper://room/КОД — приглашения в комнату «Слушать вместе» (deeplink.rs)
 tauri-plugin-deep-link = "2"
+# файлы плагина приходят из интерфейса в base64 при установке (plugins.rs); 0.22 уже есть в сборке через Tauri
+base64 = "0.22"
+
 
 
 # Декодер MP3 / AAC (M4A) / FLAC / WAV, чистый Rust: свой звуковой движок (engine.rs, эксклюзивный WASAPI — только Windows)
 # и края трека для «Пропускать тишину» / «Плавных переходов» (edges.rs — на всех системах, поэтому не в cfg(windows))
 symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "pcm", "wav"] }
+
+# iPhone: Swift-часть (фоновая музыка, экран блокировки, наушники, сеть) — свой маленький плагин в plugins/whisper-ios.
+# Подключён на всех системах (там он пустой): так его разрешения видны capabilities/ios.json при любой сборке
+tauri-plugin-whisper-ios = { path = "plugins/whisper-ios" }
+
+# iPhone: токен — в связке ключей iOS (Keychain), иначе keyring хранит его только в памяти до закрытия
+[target.'cfg(target_os = "ios")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
 
 # Только компьютер (Windows, Linux): на телефоне нет ни второй копии приложения, ни глобальных сочетаний клавиш,
 # ни списка системных шрифтов, а обновляется приложение через магазин / новый APK (lib.rs — модули под cfg(desktop))

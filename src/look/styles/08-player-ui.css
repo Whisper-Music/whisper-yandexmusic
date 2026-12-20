@@ -142,6 +142,13 @@
 .tmenu { max-width: min(320px, calc(100vw - 16px)); }
 .tmenu .mi .mt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tmenu .miarrow { font-style: normal; color: var(--muted); font-size: 18px; line-height: 1; }
+/* «Мини-альбом» (player/adhd.js): цифры размера справа в строке пункта */
+.tmenu .madhd { display: flex; gap: 3px; flex: none; }
+.tmenu .madhdn { min-width: 22px; height: 22px; display: grid; place-items: center; border-radius: 11px; font-size: 12px; font-weight: 600;
+  color: var(--muted); border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); cursor: pointer; }
+.tmenu .madhdn:hover { color: var(--text); border-color: var(--accent); }
+.tmenu .madhdn.on { color: var(--on-accent, #fff); background: var(--accent); border-color: var(--accent); }
+:root[data-style="royal"] .tmenu .madhdn, :root[data-style="steam"] .tmenu .madhdn { border-radius: 2px; }
 .tmenu .mi.danger, .tmenu .mi.danger svg { color: #ff8a8a; }
 .tmenu .mhead { display: flex; align-items: center; gap: 6px; padding: 2px 4px 6px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 4px; }
 .tmenu .mhead b { font-size: 13px; font-weight: 600; }

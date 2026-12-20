@@ -59,8 +59,8 @@ function resetView() {
   document.querySelector(".main").classList.remove("wavemode");
   shown = []; $("#list").innerHTML = ""; $("#list").hidden = false;
   $("#more").hidden = true; $("#status").textContent = "";
-  $("#chips").hidden = true; $("#lkFind").hidden = true; $("#lastAlbum").hidden = true; $("#similar").hidden = true;
-  $("#wavePage").hidden = true; $("#settingsPage").hidden = true; $("#statsPage").hidden = true; $("#studioPage").hidden = true;
+  $("#chips").hidden = true; $("#lkFind").hidden = true; $("#lastAlbum").hidden = true; $("#artFav").hidden = true; $("#similar").hidden = true;
+  $("#wavePage").hidden = true; $("#settingsPage").hidden = true; $("#statsPage").hidden = true; $("#plugPage").hidden = true; window.plugHide?.();
   $("#radarPage").hidden = true;
   document.querySelectorAll(".main > .kitpage").forEach((s) => { s.hidden = true; });     // страницы общих модулей (kit.page)
   $("#plPage").hidden = true; $("#plBar").hidden = true; $("#plRecs").hidden = true; $("#plCreateBtn").hidden = true;

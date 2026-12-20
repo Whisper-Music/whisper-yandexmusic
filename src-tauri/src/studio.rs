@@ -55,6 +55,14 @@ pub struct Item {
     /// Нужно синхронизации через архив (libsync.js → /api/library: source), чтобы на телефоне было видно, откуда трек
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<ItemSource>,
+    /// своя обложка рядом с файлом (<номер>.jpg): когда сделана, секунды; 0 — нет. Для треков с YouTube и SoundCloud её
+    /// делает интерфейс из превью ролика / обложки трека (owntracks.js → studio_cover_fetch → квадрат на холсте → studio_cover_save)
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cover: u64,
+}
+
+fn is_zero(v: &u64) -> bool {
+    *v == 0
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
@@ -474,7 +482,7 @@ pub async fn studio_save(
         std::fs::rename(&tmp, file_of(&d, &id)).map_err(|e| format!("не удалось записать файл: {e}"))?;
         let item = Item {
             id, src_id, title, meta, start_ms: s, end_ms: e, duration_ms: e - s, liked: false, liked_at: 0,
-            created: now_secs(), size: cut.len() as u64, ext: mp3_ext(), origin: cut_origin(), source: None,
+            created: now_secs(), size: cut.len() as u64, ext: mp3_ext(), origin: cut_origin(), source: None, cover: 0,
         };
         items.insert(0, item.clone());
         if let Err(err) = save_index(&d, &items) {
@@ -493,8 +501,13 @@ pub fn studio_list(app: AppHandle) -> Result<Vec<Item>, String> {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let d = dir(&app)?;
     let all = load_index(&d);
-    let live: Vec<Item> = all.iter().filter(|i| path_of(&d, i).is_file()).cloned().collect();
-    if live.len() != all.len() {
+    let mut live: Vec<Item> = all.iter().filter(|i| path_of(&d, i).is_file()).cloned().collect();
+    let mut changed = live.len() != all.len();
+    for it in live.iter_mut().filter(|i| i.cover > 0 && !cover_of(&d, &i.id).is_file()) {
+        it.cover = 0;
+        changed = true;
+    }
+    if changed {
         let _ = save_index(&d, &live);
     }
     Ok(live)
@@ -547,6 +560,7 @@ pub fn studio_delete(app: AppHandle, id: String) -> Result<(), String> {
     save_index(&d, &items)?;
     for it in &gone {
         let _ = std::fs::remove_file(path_of(&d, it));
+        let _ = std::fs::remove_file(cover_of(&d, &it.id));
     }
     Ok(())
 }
@@ -565,6 +579,209 @@ pub fn open(app: &AppHandle, id: &str) -> Option<(std::fs::File, PathBuf, u64)> 
     let f = std::fs::File::open(&p).ok()?;
     let len = f.metadata().ok()?.len();
     (len > 0).then_some((f, p, len))
+}
+
+// ---------- своя обложка ----------
+// Трек с YouTube: превью ролика (i.ytimg.com — постоянный адрес по номеру видео), с SoundCloud — обложка трека из
+// oEmbed (soundcloud.com/oembed → thumbnail_url на *.sndcdn.com). Rust только скачивает, квадрат из
+// середины вырезает интерфейс на холсте (своих декодеров JPEG в приложении нет), готовый JPEG сохраняется сюда же
+// и показывается через ymlocal://…/cover/<номер> (download::serve_local). Синхронизация через архив обложку не возит:
+// на другом устройстве она так же делается из того же ролика.
+const MAX_COVER: usize = 1024 * 1024;
+const MAX_THUMB: usize = 3 * 1024 * 1024;
+
+fn cover_of(d: &Path, id: &str) -> PathBuf {
+    d.join(format!("{id}.jpg"))
+}
+
+fn yt_id_ok(id: &str) -> bool {
+    id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn is_jpeg(b: &[u8]) -> bool {
+    b.len() > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF
+}
+
+/// Обложка своего трека для ymlocal://…/cover/<номер>: байты JPEG или None.
+pub fn cover_bytes(app: &AppHandle, id: &str) -> Option<Vec<u8>> {
+    if !id_ok(id) {
+        return None;
+    }
+    let p = cover_of(&dir(app).ok()?, id);
+    if !std::fs::symlink_metadata(&p).ok()?.file_type().is_file() {
+        return None;
+    }
+    let b = std::fs::read(&p).ok()?;
+    (is_jpeg(&b) && b.len() <= MAX_COVER).then_some(b)
+}
+
+/// Откуда брать обложку своего трека.
+enum CoverSrc {
+    /// номер видео YouTube: превью ролика i.ytimg.com/vi/<номер>/…
+    Youtube(String),
+    /// страница трека SoundCloud (https://soundcloud.com/автор/трек): обложка — из oEmbed (thumbnail_url)
+    Soundcloud(String),
+}
+
+/// Картинка по адресу: Ok(Some) — получена, Ok(None) — сервер ответил, но картинки нет, Err — не достучались.
+async fn get_image(client: &tauri_plugin_http::reqwest::Client, url: &str) -> Result<Option<Vec<u8>>, ()> {
+    let mut resp = client.get(url).send().await.map_err(|_| ())?;
+    if !resp.status().is_success() || resp.content_length().is_some_and(|n| n > MAX_THUMB as u64) {
+        return Ok(None);
+    }
+    let mut out = Vec::new();
+    while let Ok(Some(c)) = resp.chunk().await {
+        if out.len() + c.len() > MAX_THUMB {
+            return Ok(None);
+        }
+        out.extend_from_slice(&c);
+    }
+    Ok((is_jpeg(&out) || out.starts_with(b"\x89PNG")).then_some(out))
+}
+
+/// Картинка для обложки своего трека по ссылке, с которой он скачан: YouTube — превью ролика (maxresdefault 1280×720,
+/// нет — hqdefault 480×360 с полосами), SoundCloud — обложка трека (квадрат 500×500; нет своей — аватар автора).
+/// Возвращает JPEG/PNG как есть — квадрат и JPEG делает интерфейс.
+#[tauri::command]
+pub async fn studio_cover_fetch(app: AppHandle, id: String) -> Result<tauri::ipc::Response, String> {
+    if !id_ok(&id) {
+        return Err("Некорректный номер версии".into());
+    }
+    let src = {
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir(&app)?;
+        let it = load_index(&d).into_iter().find(|i| i.id == id).ok_or("Такой версии нет")?;
+        let src = it.source.ok_or("У трека нет ссылки")?;
+        match src.site.as_str() {
+            // номер видео — из сохранённого id или из ссылки (у старых треков id мог быть пустым)
+            "youtube" => {
+                let v = if yt_id_ok(&src.id) { src.id } else { yt_from_url(&src.url).unwrap_or_default() };
+                if !yt_id_ok(&v) {
+                    return Err("Не найден номер видео".into());
+                }
+                CoverSrc::Youtube(v)
+            }
+            "soundcloud" => CoverSrc::Soundcloud(sc_track_url(&src.url, &src.id).ok_or("Не найдена страница трека")?),
+            _ => return Err("Обложка — только для треков с YouTube и SoundCloud".into()),
+        }
+    };
+    use tauri_plugin_http::reqwest::{redirect, Client, Proxy};
+    let first = match &src {
+        CoverSrc::Youtube(_) => "https://i.ytimg.com/vi/".to_string(),
+        CoverSrc::Soundcloud(_) => "https://soundcloud.com/oembed".to_string(),
+    };
+    let proxy = tauri::async_runtime::spawn_blocking(move || crate::proxy::for_url(&first)).await.unwrap_or(None);
+    let mut b = Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(20))
+        .redirect(redirect::Policy::none())
+        .user_agent(concat!("yandex-desktop/", env!("CARGO_PKG_VERSION")));
+    if let Some(p) = proxy.as_deref() {
+        b = b.proxy(Proxy::all(p).map_err(|e| format!("прокси {p} не подошёл: {e}"))?);
+    }
+    let client = b.build().map_err(|e| e.to_string())?;
+    // «нет обложки» интерфейс запоминает и не спрашивает неделю; «не отвечает» — попробует в следующий раз
+    match src {
+        CoverSrc::Youtube(vid) => {
+            let mut reached = false;
+            for name in ["maxresdefault.jpg", "hqdefault.jpg"] {
+                match get_image(&client, &format!("https://i.ytimg.com/vi/{vid}/{name}")).await {
+                    Ok(Some(img)) => return Ok(tauri::ipc::Response::new(img)),
+                    Ok(None) => reached = true,
+                    Err(()) => {}
+                }
+            }
+            Err(if reached { "У ролика нет превью" } else { "YouTube не отвечает" }.into())
+        }
+        CoverSrc::Soundcloud(page) => {
+            let resp = client
+                .get("https://soundcloud.com/oembed")
+                .query(&[("format", "json"), ("url", page.as_str())])
+                .send()
+                .await
+                .map_err(|_| "SoundCloud не отвечает".to_string())?;
+            if !resp.status().is_success() {
+                return Err("У трека нет обложки".into());
+            }
+            let body = resp.bytes().await.map_err(|_| "SoundCloud не отвечает".to_string())?;
+            if body.len() > 64 * 1024 {
+                return Err("У трека нет обложки".into());
+            }
+            let thumb = serde_json::from_slice::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|v| v.get("thumbnail_url").and_then(|t| t.as_str()).and_then(sc_thumb))
+                .ok_or("У трека нет обложки")?;
+            match get_image(&client, &thumb).await {
+                Ok(Some(img)) => Ok(tauri::ipc::Response::new(img)),
+                Ok(None) => Err("У трека нет обложки".into()),
+                Err(()) => Err("SoundCloud не отвечает".into()),
+            }
+        }
+    }
+}
+
+/// Страница трека SoundCloud из сохранённой ссылки (или «автор/трек» из id): только https://soundcloud.com/<автор>/<трек>,
+/// без наборов и лишнего — её адрес уходит в oEmbed.
+fn sc_track_url(url: &str, id: &str) -> Option<String> {
+    let path = if !url.is_empty() {
+        let u = tauri_plugin_http::reqwest::Url::parse(url).ok()?;
+        let host = u.host_str()?.to_ascii_lowercase();
+        if u.scheme() != "https" || !matches!(host.as_str(), "soundcloud.com" | "www.soundcloud.com" | "m.soundcloud.com") {
+            return None;
+        }
+        u.path().trim_matches('/').to_string()
+    } else {
+        id.trim_matches('/').to_string()
+    };
+    let ok = |s: &str| !s.is_empty() && s.len() <= 100 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    match path.split('/').collect::<Vec<_>>()[..] {
+        [user, track] if ok(user) && ok(track) && user != "sets" && track != "sets" => Some(format!("https://soundcloud.com/{user}/{track}")),
+        _ => None,
+    }
+}
+
+/// Адрес обложки из ответа oEmbed: только https-картинка с CDN SoundCloud (*.sndcdn.com), не заглушка;
+/// размер — 500×500 (в ответе бывает t300x300 / large).
+fn sc_thumb(raw: &str) -> Option<String> {
+    let u = tauri_plugin_http::reqwest::Url::parse(raw).ok()?;
+    let host = u.host_str()?.to_ascii_lowercase();
+    if u.scheme() != "https" || !host.ends_with(".sndcdn.com") || u.port().is_some() || raw.contains("placeholder") {
+        return None;
+    }
+    let mut s = u.to_string();
+    for size in ["-t300x300.", "-large.", "-t200x200.", "-crop."] {
+        s = s.replacen(size, "-t500x500.", 1);
+    }
+    Some(s)
+}
+
+/// Номер видео из сохранённой ссылки (www.youtube.com/watch?v=…, как её пересобирает linkdl::check_url).
+fn yt_from_url(u: &str) -> Option<String> {
+    let v = u.split_once("watch?v=")?.1;
+    let v: String = v.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+    yt_id_ok(&v).then_some(v)
+}
+
+/// Сохранить готовую обложку (квадратный JPEG от интерфейса) и отметить её у трека.
+#[tauri::command(async)]
+pub fn studio_cover_save(app: AppHandle, id: String, data: Vec<u8>) -> Result<Item, String> {
+    if !id_ok(&id) {
+        return Err("Некорректный номер версии".into());
+    }
+    if !is_jpeg(&data) || data.len() > MAX_COVER {
+        return Err("Обложка — JPEG до 1 МБ".into());
+    }
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let d = dir(&app)?;
+    let mut items = load_index(&d);
+    let it = items.iter_mut().find(|i| i.id == id).ok_or("Такой версии нет")?;
+    let tmp = d.join(format!("{id}.jpg.part"));
+    std::fs::write(&tmp, &data).map_err(|e| format!("не удалось записать обложку: {e}"))?;
+    std::fs::rename(&tmp, cover_of(&d, &id)).map_err(|e| format!("не удалось записать обложку: {e}"))?;
+    it.cover = now_secs().max(1);
+    let out = it.clone();
+    save_index(&d, &items)?;
+    Ok(out)
 }
 
 fn read_item_file(app: &AppHandle, id: &str) -> Result<(Item, Vec<u8>), String> {
@@ -664,6 +881,115 @@ fn audio_ext(b: &[u8]) -> Option<&'static str> {
         return Some("mp3");
     }
     None
+}
+
+// ---------- готовое аудио от плагина (Whisper.library.saveAudio) ----------
+// Плагин (например, «Студия» — дорожки вокала и бита) отдаёт звук целиком, приложение спрашивает человека
+// (app/plugins.js — окно «Сохранить трек?») и кладёт файл своим треком: origin «import», источник { site: "plugin",
+// id: <плагин> }, исходник — src_id (прослушивания засчитываются ему). У каждого плагина свой потолок на диске.
+const PLUGIN_MAX_ITEMS: usize = 50;
+const PLUGIN_MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const PLUGIN_MAX_FILE: usize = 150 * 1024 * 1024;
+
+/// Длительность WAV по заголовку: размер данных / байт в секунду.
+fn wav_ms(b: &[u8]) -> u64 {
+    let (mut i, mut rate) = (12usize, 0u64);
+    while i + 8 <= b.len() {
+        let id = &b[i..i + 4];
+        let len = u32::from_le_bytes([b[i + 4], b[i + 5], b[i + 6], b[i + 7]]) as u64;
+        if id == b"fmt " && i + 20 <= b.len() {
+            rate = u32::from_le_bytes([b[i + 16], b[i + 17], b[i + 18], b[i + 19]]) as u64;
+        } else if id == b"data" {
+            let data = len.min((b.len() - i - 8) as u64);
+            return if rate > 0 { data * 1000 / rate } else { 0 };
+        }
+        i += 8 + len as usize + (len as usize & 1);
+    }
+    0
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct AudioMeta {
+    track_id: String,
+    kind: String,
+    title: String,
+    start_ms: u64,
+    end_ms: u64,
+    duration_ms: u64,
+    meta: serde_json::Value,
+}
+
+/// Сохранить готовое аудио от плагина своим треком. Тело — файл (WAV, MP3, FLAC, M4A, OGG/Opus), заголовки:
+/// x-plug-id — плагин (у него должно быть разрешение «library»), x-meta — JSON (название, исходник, границы, описание).
+/// Спрашивает человека интерфейс; здесь — потолки: файл ≤150 МБ, у плагина ≤50 треков и ≤2 ГБ.
+#[tauri::command]
+pub async fn studio_save_audio(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<Item, String> {
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else {
+        return Err("Нет звука".into());
+    };
+    let b = body.clone();
+    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(crate::theme::pct_decode).unwrap_or_default();
+    let plug = header("x-plug-id");
+    let m: AudioMeta = serde_json::from_str(&header("x-meta")).map_err(|_| "Неверное описание трека".to_string())?;
+    if !crate::plugins::granted(&app, &plug).is_some_and(|g| g.iter().any(|p| p == "library")) {
+        return Err("Плагину не разрешено сохранять треки".into());
+    }
+    if b.len() > PLUGIN_MAX_FILE {
+        return Err("Файл больше 150 МБ".into());
+    }
+    let ext = audio_ext(&b).ok_or("Это не звук (подходят WAV, MP3, FLAC, M4A, OGG, Opus)")?;
+    let title = clean_text(&m.title, 200);
+    if title.is_empty() {
+        return Err("Дай треку название".into());
+    }
+    let src_id = if m.track_id.is_empty() { String::new() } else { track_num(&m.track_id)? };
+    let mut meta = clean_meta(m.meta);
+    let kind = clean_text(&m.kind, 24);
+    if !kind.is_empty() && kind.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
+        if let Some(o) = meta.as_object_mut() {
+            o.insert("kind".into(), serde_json::Value::String(kind));
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let dur = match ext {
+            "mp3" => duration_ms(&b),
+            "wav" => wav_ms(&b),
+            _ => 0,
+        };
+        let dur = if dur > 0 { dur } else if m.duration_ms > 0 { m.duration_ms } else { m.end_ms.saturating_sub(m.start_ms) };
+        let dur = dur.min(24 * 3600 * 1000);
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = dir(&app)?;
+        let mut items = load_index(&d);
+        if items.len() >= MAX_ITEMS {
+            return Err(format!("Своих треков уже {MAX_ITEMS} — удали ненужные"));
+        }
+        let mine: Vec<&Item> = items.iter().filter(|i| i.source.as_ref().is_some_and(|s| s.site == "plugin" && s.id == plug)).collect();
+        if mine.len() >= PLUGIN_MAX_ITEMS {
+            return Err(format!("Этот плагин уже сохранил {PLUGIN_MAX_ITEMS} треков — удали ненужные"));
+        }
+        if mine.iter().map(|i| i.size).sum::<u64>() + b.len() as u64 > PLUGIN_MAX_BYTES {
+            return Err("Треки этого плагина заняли уже 2 ГБ — удали ненужные".into());
+        }
+        let now = now_secs();
+        let item = Item {
+            id: new_id()?, src_id, title, meta, start_ms: m.start_ms.min(m.end_ms), end_ms: m.end_ms, duration_ms: dur,
+            liked: false, liked_at: 0, created: now, size: b.len() as u64, ext: ext.into(), origin: "import".into(),
+            source: Some(ItemSource { site: "plugin".into(), url: String::new(), id: plug.clone() }), cover: 0,
+        };
+        let tmp = d.join(format!("{}.part", item.id));
+        std::fs::write(&tmp, &b).map_err(|e| format!("не удалось записать файл: {e}"))?;
+        std::fs::rename(&tmp, path_of(&d, &item)).map_err(|e| format!("не удалось записать файл: {e}"))?;
+        items.insert(0, item.clone());
+        if let Err(err) = save_index(&d, &items) {
+            let _ = std::fs::remove_file(path_of(&d, &item));
+            return Err(err);
+        }
+        Ok(item)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Текст тега ID3v2 (кодировка — первый байт кадра).
@@ -851,6 +1177,7 @@ pub async fn drop_audio_local(
             liked: like, liked_at: if like { now } else { 0 }, created: now, size: b.len() as u64, ext: ext.into(),
             origin: if replaces.is_some() { "replace".into() } else { "import".into() },
             source: Some(source),
+            cover: 0,
         };
         let tmp = d.join(format!("{}.part", item.id));
         std::fs::write(&tmp, &b).map_err(|e| format!("не удалось записать файл: {e}"))?;
@@ -966,6 +1293,7 @@ fn restored(r: Restore, now: u64) -> Result<Item, String> {
         ext: mp3_ext(),
         origin,
         source: r.source.map(|s| clean_source(&s.site, &s.url, &s.id)),
+        cover: 0,
     })
 }
 
@@ -1137,6 +1465,43 @@ mod tests {
         let it: Item = serde_json::from_str(r#"{"id":"studio-0123456789abcdef0123456789abcdef","srcId":"","title":"t","startMs":0,"endMs":1,"durationMs":1,"created":1,"size":1}"#).unwrap();
         assert!(it.source.is_none());
         assert!(!serde_json::to_string(&it).unwrap().contains("source"));
+    }
+
+    #[test]
+    fn wav_length() {
+        // 1 с моно 8 кГц 16 бит: byte rate 16000, данных 16000 байт
+        let mut w = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
+        w.extend_from_slice(&16u32.to_le_bytes());
+        w.extend_from_slice(&[1, 0, 1, 0]);
+        w.extend_from_slice(&8000u32.to_le_bytes());
+        w.extend_from_slice(&16000u32.to_le_bytes());
+        w.extend_from_slice(&[2, 0, 16, 0]);
+        w.extend_from_slice(b"data");
+        w.extend_from_slice(&16000u32.to_le_bytes());
+        w.extend(std::iter::repeat(0u8).take(16000));
+        assert_eq!(audio_ext(&w), Some("wav"));
+        assert_eq!(wav_ms(&w), 1000);
+    }
+
+    #[test]
+    fn youtube_ids() {
+        assert!(yt_id_ok("jNQXAC9IVRw") && !yt_id_ok("jNQXAC9IVR") && !yt_id_ok("jNQXAC9IVR/"));
+        assert_eq!(yt_from_url("https://www.youtube.com/watch?v=jNQXAC9IVRw").as_deref(), Some("jNQXAC9IVRw"));
+        assert_eq!(yt_from_url("https://youtu.be/x"), None);
+        assert!(is_jpeg(&[0xFF, 0xD8, 0xFF, 0xE0]) && !is_jpeg(b"<svg"));
+    }
+
+    #[test]
+    fn soundcloud_covers() {
+        assert_eq!(sc_track_url("https://soundcloud.com/artist-1/song_2", "").as_deref(), Some("https://soundcloud.com/artist-1/song_2"));
+        assert_eq!(sc_track_url("", "artist/song").as_deref(), Some("https://soundcloud.com/artist/song"));
+        assert_eq!(sc_track_url("https://soundcloud.com/artist/sets/album", ""), None);
+        assert_eq!(sc_track_url("https://evil.com/artist/song", ""), None);
+        assert_eq!(sc_track_url("http://soundcloud.com/a/b", ""), None);
+        assert_eq!(sc_thumb("https://i1.sndcdn.com/artworks-abc-def-t300x300.jpg").as_deref(), Some("https://i1.sndcdn.com/artworks-abc-def-t500x500.jpg"));
+        assert_eq!(sc_thumb("https://a1.sndcdn.com/images/fb_placeholder.png"), None);
+        assert_eq!(sc_thumb("https://sndcdn.com.evil.net/x.jpg"), None);
+        assert_eq!(sc_thumb("http://i1.sndcdn.com/x.jpg"), None);
     }
 
     #[test]

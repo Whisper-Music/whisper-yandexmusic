@@ -12,7 +12,8 @@ import { isLiked, setHeart, toggleLike } from "../player/like.js";
 const $ = (s) => document.querySelector(s);
 
 // в офлайне обложки не запрашиваются вовсе — сразу заглушка «W» (mkImg и обработчик ошибок картинок)
-const cover = (t, size = "100x100") => (t?.coverUri && !offline ? safeUrl("https://" + String(t.coverUri).replace("%%", size)) : "");
+// своя обложка своего трека (owntracks.js: превью ролика YouTube) — по номеру трека, с диска; иначе обложка Яндекса
+const cover = (t, size = "100x100") => window.studioCover?.(t?.id) || (t?.coverUri && !offline ? safeUrl("https://" + String(t.coverUri).replace("%%", size)) : "");
 const plural = (n, f) => { const m = n % 100, d = n % 10; return f[m > 10 && m < 20 ? 2 : d === 1 ? 0 : d > 1 && d < 5 ? 1 : 2]; };
 function fmtDate(a) {
   const d = Date.parse(a.releaseDate);

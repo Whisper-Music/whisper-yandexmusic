@@ -13,7 +13,7 @@ const EASE = "cubic-bezier(.2, .8, .2, 1)";
 // студия, пульт, друзья) стоят «за» профилем: туда — справа, обратно в профиль — слева.
 const TABS = ["wave", "likes", "radarBtn", "mprofile"];
 const BTNS = ["wave", "likes", "radarBtn", "profile"];
-const SUB = ["statsBtn", "settingsBtn", "studioBtn", "remoteBtn", "friendsBtn"];
+const SUB = ["statsBtn", "settingsBtn", "remoteBtn", "friendsBtn"];
 const GAP = 16;                                       // просвет между страницами, пока едут обе
 
 // Снимок страницы — неподвижная копия .main (те же классы — те же стили). Без скрытых частей; у длинных списков —

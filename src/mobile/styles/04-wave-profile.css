@@ -72,7 +72,6 @@ html.mobile .mptile {
   color: var(--text); font: inherit; font-size: 14.5px; text-align: left;
 }
 html.mobile .mptile .mpico { color: var(--accent); }
-html.mobile.no-studio .mptile[data-src="studioBtn"] { display: none !important; }
 html.mobile .mphead { margin: 8px 4px 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 html.mobile .mpfind {
   display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 22px;

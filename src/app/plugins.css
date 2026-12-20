@@ -1,0 +1,80 @@
+/* Плагины (app/plugins.js): страница с iframe плагина, карточка «Плагины» в настройках, окна установки и библиотеки.
+   Цвета — из переменных стиля; оформление самой страницы плагина — его plugin.css (/_sdk/plugin.css). */
+#plugPage { max-width: 980px; padding-bottom: 24px; }
+#plugPage [hidden], #plugCard [hidden] { display: none !important; }
+/* color-scheme — как у /_sdk/plugin.css: при разных схемах браузер заливает фон кадра, и он не прозрачный */
+.plugframe { display: block; width: 100%; height: 480px; border: 0; background: transparent; color-scheme: dark; }
+/* карточка в настройках: заголовок — карточки, содержимое — плагина; высоту кадр подгоняет сам */
+.plugcard .plugcardframe { height: 48px; margin-top: 2px; }
+
+/* карточка «Плагины» */
+#plugList { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; }
+.plugrow { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;
+  padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+:root[data-base="royal"] .plugrow, :root[data-base="steam"] .plugrow { border-radius: 2px; }
+.plugrow.off .plugic, .plugrow.off .plugtx, .plugrow.off .plugchips { opacity: .55; }
+.plugic { width: 22px; height: 22px; justify-self: center; background: var(--text);
+  --ic: var(--ly-i-plug); -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.plugtx { display: flex; flex-direction: column; min-width: 0; }
+.plugtx b { color: var(--text); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plugmeta { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.plugrow > .switch { margin: 0; }
+.plugbody { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 10px; margin-top: 8px; min-width: 0; }
+.plugchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.plugchip { padding: 3px 10px; border-radius: 999px; font-size: 12px; line-height: 1.5; color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.plugchip.net { background: color-mix(in srgb, var(--accent2, var(--accent)) 18%, transparent); }
+.plugchip.no { color: var(--muted); background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 45%, transparent); text-decoration: line-through; }
+:root[data-base="royal"] .plugchip, :root[data-base="steam"] .plugchip { border-radius: 2px; }
+.plugacts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plugacts .plugbtn { padding: 6px 14px; font-size: 13px; }
+.plugacts .plugdel { margin-left: auto; color: var(--muted); }
+.plugacts .plugdel:hover { color: #ff6b6b; }
+
+/* окно установки */
+.plugwarn { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; line-height: 1.4;
+  font-size: 13px; color: var(--text); background: color-mix(in srgb, #ff9f1c 14%, transparent); box-shadow: inset 3px 0 0 #ff9f1c; }
+.plugwarn b { font-weight: 600; }
+:root[data-base="royal"] .plugwarn, :root[data-base="steam"] .plugwarn { border-radius: 2px; }
+.plughead { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.plughead b { font-size: 17px; color: var(--text); }
+.plugdesc { margin: 0 0 10px; color: var(--text); line-height: 1.45; }
+.plugnote { margin: 0 0 6px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.plugperms { margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.plugperm { display: flex; align-items: center; gap: 12px; padding: 4px 0; color: var(--text); cursor: pointer; line-height: 1.4; }
+/* галочка разрешения — круглая: кольцо, выбрано — заливка цветом стиля и точка внутри */
+.plugperm input { appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--muted) 80%, transparent); display: grid; place-items: center; cursor: pointer;
+  transition: background .15s, border-color .15s; }
+.plugperm input::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--on-accent, #fff); transform: scale(0); transition: transform .15s; }
+.plugperm input:checked { background: var(--accent); border-color: var(--accent); }
+.plugperm input:checked::before { transform: scale(1); }
+.plugperm input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plugperm:hover input:not(:checked) { border-color: var(--text); }
+:root[data-anim="off"] .plugperm input, :root[data-anim="off"] .plugperm input::before { transition: none; }
+/* «Выбрать все» — над списком, отделена линией; выбрана часть — в круге полоска вместо точки */
+.plugall { padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); font-weight: 600; }
+.plugperm input:indeterminate { background: color-mix(in srgb, var(--accent) 45%, transparent); border-color: var(--accent); }
+.plugperm input:indeterminate::before { width: 10px; height: 2.5px; border-radius: 2px; transform: scale(1); }
+.plugnew { margin-left: 8px; font-style: normal; font-size: 11.5px; color: var(--accent); }
+
+/* библиотека */
+.pluglib { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.pluglibi { display: flex; flex-direction: column; gap: 4px; padding: 12px; margin: 0; }
+.pluglibi > .nav { align-self: flex-start; margin-top: 6px; }
+.plugpv { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; margin-bottom: 6px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); }
+:root[data-base="royal"] .plugpv, :root[data-base="steam"] .plugpv { border-radius: 2px; }
+.plugpv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* кнопки плагинов (plugui.js): в плеере справа — значок из файла плагина (маской, цвет — как у соседних кнопок)
+   или две буквы подписи; в шапке и боковой панели — обычные .nav */
+.plugpbtn { display: grid; place-items: center; }
+.plugpbtn .plugic { display: block; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.plugpbtn .plugtx { font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.plugpbtn[hidden], .plughead[hidden], .plugnav[hidden] { display: none !important; }
+
+/* радио плагина (plugradio.js): нижняя панель показывает станцию — без перемотки, лайков и режимов (у эфира их нет) */
+html.radio-on .player .seekrow, html.radio-on #likeBtn, html.radio-on #disBtn, html.radio-on #shuffleBtn,
+html.radio-on #repeatBtn, html.radio-on #pMore { visibility: hidden; pointer-events: none; }

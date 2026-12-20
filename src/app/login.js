@@ -84,14 +84,14 @@ async function warnPlainSecrets() {
 window.warnPlainSecrets = warnPlainSecrets;
 function showLogin(msg = "") { $("#login").classList.remove("hidden"); $("#loginErr").textContent = msg; }
 // первая страница после запуска и входа — выбранная в «Интерфейс → Панели → Стартовая страница» (panels.js,
-// localStorage ym_start: wave | likes | stats | studio | last), по умолчанию «Моя волна».
-// Кнопки «Статистика» и «Студия» получают обработчики в своих модулях (после main.js) — до DOMContentLoaded ждём.
+// localStorage ym_start: wave | likes | stats | radar | friends | last), по умолчанию «Моя волна».
+// Кнопка «Статистика» получает обработчики в своих модулях (после main.js) — до DOMContentLoaded ждём.
 let domReady = false;
 document.addEventListener("DOMContentLoaded", () => { domReady = true; });
 function startPage() {
   let p = "wave";
   try { p = localStorage.getItem("ym_start") || "wave"; if (p === "last") p = localStorage.getItem("ym_start_last") || "wave"; } catch {}
-  const id = { likes: "likes", stats: "statsBtn", radar: "radarBtn", studio: "studioBtn", friends: "friendsBtn" }[p];
+  const id = { likes: "likes", stats: "statsBtn", radar: "radarBtn", friends: "friendsBtn" }[p];
   if (!id) return goTop(showWave);
   const go = () => {
     const b = $("#" + id);

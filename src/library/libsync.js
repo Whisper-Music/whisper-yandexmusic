@@ -58,7 +58,7 @@ import { showToast } from "../app/menu.js";
       replaces: kind === "import" ? "" : String(it.srcId || ""),
       meta: JSON.stringify(meta).length <= 4000 ? meta : null,
       liked: !!it.liked,
-      // время лайка — как у «Лайков» (studio.js → studioLikedList): у старых версий без него — время сохранения
+      // время лайка — как у «Лайков» (owntracks.js → studioLikedList): у старых версий без него — время сохранения
       likedAt: it.liked ? ms(it.likedAt || it.created) : 0,
       addedAt: ms(it.created),
     };

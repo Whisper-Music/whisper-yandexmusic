@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-studio-cover-fetch"
+description = "Enables the studio_cover_fetch command without any pre-configured scope."
+commands.allow = ["studio_cover_fetch"]
+
+[[permission]]
+identifier = "deny-studio-cover-fetch"
+description = "Denies the studio_cover_fetch command without any pre-configured scope."
+commands.deny = ["studio_cover_fetch"]

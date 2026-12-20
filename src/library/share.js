@@ -155,7 +155,7 @@ import { showAlbum, showArtist } from "../pages/artist.js";
   let opening = 0;
   async function openTarget(L) {
     if (!L) return false;
-    if (L.kind === "wa") { window.studioOpenShared?.(L.id, L.key); return true; }     // studio.js
+    if (L.kind === "wa") { window.studioOpenShared?.(L.id, L.key); return true; }     // library/ownshare.js
     if (L.kind === "album") { navigate(() => showAlbum(L.id)); return true; }
     if (L.kind === "artist") { navigate(() => showArtist(L.id)); return true; }
     const my = ++opening;

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Whisper",
+  "identifier": "music.whisper.yandex",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Whisper"
+      }
+    ]
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
+  }
+}

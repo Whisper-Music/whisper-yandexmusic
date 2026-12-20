@@ -90,6 +90,18 @@ pub fn wake(app: &AppHandle) {
     }
 }
 
+/// Виджет плагина на рабочем столе что-то просит (plugwin.rs): главное окно будим, а если музыка не играет —
+/// через 8 с после последней просьбы оно снова замёрзнет само.
+pub fn poke(app: &AppHandle) {
+    if !HIDDEN.load(SeqCst) {
+        return;
+    }
+    wake(app);
+    if !PLAYING.load(SeqCst) {
+        schedule_suspend(app);
+    }
+}
+
 /// Страница сообщает, играет ли музыка. Поставили на паузу, пока окно в трее, — можно замораживать.
 pub fn on_playing(app: &AppHandle, playing: bool) {
     PLAYING.store(playing, SeqCst);

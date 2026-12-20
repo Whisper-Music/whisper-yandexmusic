@@ -34,7 +34,8 @@ import { showToast } from "../app/menu.js";
       info = await invoke("update_check");
       if (!info.version) { if (manual) note(`Установлена последняя версия (${info.current}).`); }
       else {
-        note(info.can_install ? "" : "Эта сборка установлена пакетом системы (.deb/.rpm) — скачай новую версию со страницы выпуска.");
+        // iPhone: .ipa ставит SideStore / AltStore, само приложение себя обновить не может (apkupdate.rs)
+        note(info.can_install ? "" : window.isIOS ? "На iPhone новую версию ставит SideStore: скачай .ipa со страницы выпуска и открой его в SideStore." : "Эта сборка установлена пакетом системы (.deb/.rpm) — скачай новую версию со страницы выпуска.");
         // при запуске напоминаем один раз на версию; вручную — всегда
         if (manual || o.skip !== info.version) {
           showToast(`Доступно обновление ${info.version}`, 12000, { kind: "ok", action: { label: info.can_install ? "Обновить" : "Подробнее", fn: () => (info.can_install ? install() : openSettings()) } });

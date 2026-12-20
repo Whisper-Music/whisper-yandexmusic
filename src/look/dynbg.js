@@ -11,7 +11,7 @@ import { cover } from "../app/list.js";
 import { syncBgVideo, videoFrame } from "./bg.js";
 import { applyCfg, curBg, curBgVideo, dynColorsOn, saveCfg, sty } from "./config.js";
 let dynKey = "", dynSeq = 0, dynFront = 0;     // dynPal (цвета обложки) объявлен в main.js: его читают applyCfg и yandex.js
-const dynCache = new Map();      // coverUri → { url, soft, echo, pal }
+const dynCache = new Map();      // coverUri → { url, soft, echo, pix, pix2, pal }
 // Размытая и подкрашенная копия обложки — один раз на маленьком холсте, а не CSS-фильтром blur в каждом кадре.
 // Уменьшение до side px уже размывает; затем коробочное размытие в пикселях (работает везде, в т.ч. в WebKitGTK,
 // где у холста нет ctx.filter) и увеличение до out px, чтобы при растяжке на всё окно не было «ступенек».
@@ -48,7 +48,15 @@ async function dynSoft(img, side, out, r, sat, bri) {
   const blob = await new Promise((res) => b.toBlob(res, "image/png"));
   return blob ? URL.createObjectURL(blob) : "";
 }
-const dynRevoke = (v) => { for (const u of [v.url, v.soft, v.echo]) if (u) URL.revokeObjectURL(u); };
+// крошечные копии обложки (48×48 и 96×96) для пиксельных тем: показывают её с image-rendering: pixelated — крупные «пиксели»
+async function dynPix(img, n) {
+  const c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, n, n);
+  const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+  return blob ? URL.createObjectURL(blob) : "";
+}
+const dynRevoke = (v) => { for (const u of [v.url, v.soft, v.echo, v.pix, v.pix2]) if (u) URL.revokeObjectURL(u); };
 async function dynArt(t) {
   const key = String(t.coverUri || "");
   let it = dynCache.get(key);
@@ -57,14 +65,16 @@ async function dynArt(t) {
   if (!src) return null;
   const buf = await invoke("fetch_bytes", { url: src });
   const url = URL.createObjectURL(new Blob([buf], { type: "image/jpeg" }));
-  let pal = null, soft = "", echo = "";
+  let pal = null, soft = "", echo = "", pix = "", pix2 = "";
   try { pal = await paletteFrom(url); } catch {}
   try {
     const img = new Image(); img.src = url; await img.decode();
     soft = await dynSoft(img, 40, 160, 2, 1.5, 0.72);       // большие «дышащие» слои: сильное размытие
     echo = await dynSoft(img, 72, 216, 1, 1.4, 1);          // «эхо» обложки: размытие помягче
+    pix = await dynPix(img, 48);
+    pix2 = await dynPix(img, 96);
   } catch {}
-  it = { url, soft: soft || url, echo: echo || url, pal };
+  it = { url, soft: soft || url, echo: echo || url, pix: pix || url, pix2: pix2 || pix || url, pal };
   dynCache.set(key, it);
   while (dynCache.size > 16) { const [k, v] = dynCache.entries().next().value; if (v.url === dynShownUrl()) break; dynRevoke(v); dynCache.delete(k); }
   return it;
@@ -84,6 +94,12 @@ function dynShow(it) {
     if (art) art.style.backgroundImage = `url("${it.url}")`;
     if (echo) echo.style.backgroundImage = `url("${it.echo}")`;
   }
+  // и для тем: обложку можно взять где угодно в CSS — background-image: var(--dyn-cover) (чёткая, 1000px),
+  // var(--dyn-soft) (размытая), var(--dyn-pix) (48×48) и var(--dyn-pix2) (96×96) — для пиксельных тем, с image-rendering: pixelated.
+  // Ставим при каждом показе, а не только при смене обложки: после смены стиля или перезагрузки окна тоже должны быть
+  const rs = document.documentElement.style;
+  rs.setProperty("--dyn-cover", `url("${it.url}")`); rs.setProperty("--dyn-soft", `url("${it.soft}")`); rs.setProperty("--dyn-pix", `url("${it.pix || it.url}")`);
+  rs.setProperty("--dyn-pix2", `url("${it.pix2 || it.pix || it.url}")`);
   box.classList.add("ready");
   const p = it.pal;
   if (p) {

@@ -21,7 +21,9 @@ const wReport = (p) => { try { window.Whisper?.player.report(p); } catch (e) { c
 // встроенные стили (style-src без 'unsafe-inline', аудит F-11). На constructable stylesheets
 // (document.adoptedStyleSheets) CSP не распространяется; где их нет (старый WebKitGTK) — <link> на blob:
 // этого же приложения (style-src разрешает только 'self' и blob:). Подключаются после всех файлов .css;
-// настройки пользователя (ccStyle) — всегда последними, после CSS своих тем.
+// настройки пользователя (ccStyle) — всегда последними, после CSS своих тем; за ними — только копии правил дня и ночи
+// (look/tone.js: toneBase, toneCc), они перекрашивают всё, что выше, и потому стоят в самом конце.
+// watch(fn) — fn(ключ) после каждой правки; entries() — [ключ, лист, исходный CSS, элемент <link> или null] по порядку.
 //
 // Firefox (браузерная версия, webmode.js): ползунки (#seek, громкость…) оформлены только для движков Chromium/WebKit
 // (::-webkit-slider-thumb / -runnable-track), а Firefox такие правила выбрасывает целиком — полоса воспроизведения
@@ -54,10 +56,11 @@ function mozRange(css) {
   return out.join("\n");
 }
 const DynCss = (() => {
-  const sheets = new Map();
-  const LAST = "ccStyle";
+  const sheets = new Map(), texts = new Map(), watchers = [];
+  const LAST = ["ccStyle", "toneBase", "toneCc"];
   const adopt = "adoptedStyleSheets" in Document.prototype && "replaceSync" in CSSStyleSheet.prototype;
-  const order = () => [...sheets.keys()].filter((k) => k !== LAST).concat(sheets.has(LAST) ? [LAST] : []);
+  const order = () => [...sheets.keys()].filter((k) => !LAST.includes(k)).concat(LAST.filter((k) => sheets.has(k)));
+  const tell = (key) => { for (const fn of watchers) { try { fn(key); } catch (e) { console.error(e); } } };
   function sync() {
     if (adopt) document.adoptedStyleSheets = order().map((k) => sheets.get(k));
     else for (const k of order()) { const l = sheets.get(k); if (l !== document.head.lastElementChild) document.head.append(l); }
@@ -67,12 +70,15 @@ const DynCss = (() => {
       css = String(css);
       if (MOZ_RANGE) css += "\n" + mozRange(css);
       let sh = sheets.get(key);
+      texts.set(key, css);
       if (adopt) {
         if (!sh) { sh = new CSSStyleSheet(); sheets.set(key, sh); sync(); }
         sh.replaceSync(String(css));
+        tell(key);
         return;
       }
-      if (!sh) { sh = document.createElement("link"); sh.rel = "stylesheet"; sheets.set(key, sh); }
+      // старый WebKitGTK: лист готов, только когда <link> загрузился — тогда и сообщаем
+      if (!sh) { sh = document.createElement("link"); sh.rel = "stylesheet"; sh.onload = () => tell(key); sheets.set(key, sh); }
       const old = sh.href;
       sh.href = URL.createObjectURL(new Blob([String(css)], { type: "text/css" }));
       if (old.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(old), 5000);
@@ -82,9 +88,13 @@ const DynCss = (() => {
       const sh = sheets.get(key);
       if (!sh) return;
       sheets.delete(key);
+      texts.delete(key);
       if (adopt) sync();
       else { if (sh.href.startsWith("blob:")) URL.revokeObjectURL(sh.href); sh.remove(); }
+      tell(key);
     },
+    watch(fn) { watchers.push(fn); },
+    entries: () => order().map((k) => { const sh = sheets.get(k); return adopt ? [k, sh, texts.get(k), null] : [k, sh.sheet, texts.get(k), sh]; }),
   };
 })();
 window.DynCss = DynCss;

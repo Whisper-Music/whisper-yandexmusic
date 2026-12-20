@@ -1,0 +1,15 @@
+[package]
+name = "tauri-plugin-whisper-ios"
+version = "0.1.0"
+description = "Whisper на iPhone: фоновая музыка, экран блокировки, наушники и сеть (Swift-часть — ios/)"
+edition = "2021"
+publish = false
+# так шаблон плагинов Tauri: по этому имени сборка находит Swift-пакет ios/
+links = "tauri-plugin-whisper-ios"
+
+[dependencies]
+tauri = { version = "2", default-features = false }
+
+[build-dependencies]
+# собирает Swift-пакет ios/ (только при сборке под iOS) и создаёт разрешение allow-media
+tauri-plugin = { version = "2", features = ["build"] }

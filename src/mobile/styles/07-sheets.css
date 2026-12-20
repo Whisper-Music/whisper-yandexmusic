@@ -1,0 +1,76 @@
+/* Телефон: окна поверх экрана — листами снизу (mobile/sheets.js: выезжают, тянутся пальцем вниз и закрываются),
+   и вкладки настроек столбиком у правого края (mobile/settab.js). Файлы mobile/styles/* подключаются по порядку. */
+
+/* ---------- листы снизу ---------- */
+/* окна-обёртки (подробнее, знакомство, прочие .modal): затемнение во весь экран, лист прижат к низу */
+html.mobile .modal:not(#login):not(.hidden) {
+  align-items: flex-end !important; justify-content: stretch !important; padding: 0 !important;
+}
+html.mobile .modal:not(#login) > .modalbox,
+html.mobile .wncard, html.mobile #qPanel {
+  position: relative; width: 100% !important; max-width: none !important; min-width: 0 !important; margin: 0 !important;
+  max-height: 86vh !important; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
+  padding: 26px 16px calc(16px + var(--m-bot)) !important;
+  border-radius: 24px 24px 0 0 !important; border-bottom: 0 !important;
+}
+html.mobile:is([data-base="royal"], [data-base="steam"]) :is(.modal:not(#login) > .modalbox, .wncard, #qPanel) { border-radius: 6px 6px 0 0 !important; }
+/* без своей обёртки (карточка «Что нового», очередь и история): прижаты к низу экрана, затемнение — тенью */
+html.mobile .wncard, html.mobile #qPanel {
+  position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important;
+  width: auto !important; z-index: 75 !important; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .55) !important;
+}
+html.mobile #qPanel { height: 78vh !important; display: flex; flex-direction: column; }
+html.mobile #qPanel[hidden], html.mobile .wncard[hidden] { display: none !important; }
+/* ручка-полоска сверху: видно, что лист можно потянуть */
+html.mobile .msgrab {
+  position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px;
+  background: currentColor; opacity: .25; pointer-events: none; z-index: 2;
+}
+/* у листов, где ручка уже нарисована (::before), второй не надо */
+html.mobile :is(#stations, .tmenu) > .msgrab { display: none; }
+/* кнопки внизу окна (Готово, Все изменения / Хорошо) — во всю ширину поровну */
+html.mobile :is(.dtfoot, .wncard > .row) { display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+html.mobile :is(.dtfoot, .wncard > .row) > .nav { margin: 0 !important; justify-content: center; }
+
+/* ---------- настройки: вкладки столбиком справа (mobile/settab.js) ----------
+   спрятан за правым краем; виден язычок со стрелкой. Свайп влево у края / нажатие на язычок — выезжает */
+html.mobile #settingsPage .settabs { display: none !important; }
+html.mobile :is(.msetrail, .msethandle) { display: none; }
+html.mobile.m-settings .msetrail {
+  position: fixed; right: 6px; top: 50%; z-index: 31; translate: calc(100% + 12px) -50%;
+  display: flex; flex-direction: column; gap: 4px; padding: 5px; border-radius: 26px;
+  background: color-mix(in srgb, var(--text) 10%, rgba(12, 10, 18, .9));
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .45), inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  transition: translate .3s cubic-bezier(.2, .8, .2, 1);
+}
+html.mobile.m-settings .msetrail.open { translate: 0 -50%; }
+html.mobile[data-anim="off"] .msetrail { transition: none; }
+/* язычок: полоска у правого края посередине со стрелкой «‹» — видно, что оттуда что-то выезжает */
+html.mobile.m-settings .msethandle {
+  position: fixed; right: 0; top: 50%; z-index: 30; translate: 0 -50%;
+  display: grid; place-items: center; width: 22px; height: 64px; padding: 0 !important; margin: 0;
+  border: 0 !important; border-radius: 12px 0 0 12px; color: var(--text);
+  background: color-mix(in srgb, var(--accent) 55%, rgba(12, 10, 18, .7)) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35) !important;
+  transition: translate .25s, opacity .2s;
+}
+html.mobile .msethandle::before {
+  content: ""; width: 8px; height: 8px; margin-left: 4px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  rotate: 45deg; border-radius: 1px;
+}
+html.mobile.m-settings .msethandle.away { translate: 100% -50%; opacity: 0; pointer-events: none; }
+/* пока столбик ни разу не открывали — язычок слегка «подмигивает», зовёт потянуть */
+html.mobile:not([data-anim="off"]).m-settings .msethandle.hint { animation: mHandle 2.4s ease-in-out 1s 4; }
+@keyframes mHandle { 0%, 60%, 100% { translate: 0 -50%; } 70% { translate: -7px -50%; } 80% { translate: 0 -50%; } 88% { translate: -4px -50%; } }
+html.mobile:is([data-base="royal"], [data-base="steam"]) :is(.msetrail, .msetrail > button) { border-radius: 4px; }
+html.mobile:is([data-base="royal"], [data-base="steam"]) .msethandle { border-radius: 4px 0 0 4px; }
+html.mobile .msetrail > button {
+  width: 40px; height: 40px; padding: 0 !important; margin: 0; border: 0 !important; border-radius: 50%;
+  display: grid; place-items: center; background: none !important; box-shadow: none !important; color: var(--muted);
+  transition: background-color .2s, color .2s;
+}
+html.mobile .msetrail > button .mpico { width: 20px; height: 20px; }
+html.mobile .msetrail > button.on { color: var(--on-accent, #fff); background: var(--accent) !important; }
+html.mobile .msettitle { margin: 2px 2px 10px; font-family: var(--font-display, inherit); font-size: 22px; font-weight: 700; color: var(--text); }
+html.mobile .msettitle[hidden] { display: none; }

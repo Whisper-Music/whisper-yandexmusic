@@ -62,7 +62,7 @@ html:root[data-ly-sb="mini"] .side .nav:hover:not(.active) { transform: none; }
 .side > #likes { --ic: var(--ly-i-heart); }
 .side > #statsBtn { --ic: var(--ly-i-stats); }
 .side > #settingsBtn { --ic: var(--ly-i-gear); }
-.side > #studioBtn { --ic: var(--ly-i-studio); }
+.side > .plugnav { --ic: var(--ly-i-plug); }
 .side > #friendsBtn { --ic: var(--ly-i-friends); }
 .side > #radarBtn { --ic: var(--ly-i-radar); }
 .side > #profile { --ic: var(--ly-i-user); }

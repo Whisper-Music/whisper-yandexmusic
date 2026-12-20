@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-proc-watch"
+description = "Enables the proc_watch command without any pre-configured scope."
+commands.allow = ["proc_watch"]
+
+[[permission]]
+identifier = "deny-proc-watch"
+description = "Denies the proc_watch command without any pre-configured scope."
+commands.deny = ["proc_watch"]

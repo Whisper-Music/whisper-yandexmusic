@@ -13,6 +13,7 @@ import { likesOpen } from "../pages/likes.js";
   // ключ → подпись в настройках и подписи пунктов в меню (у некоторых их несколько: «Скачать трек» / «Уже скачан»)
   const ITEMS = [
     { k: "next", label: "Играть следующим", texts: ["Играть следующим"] },
+    { k: "adhd", label: "Мини-альбом", texts: ["Мини-альбом"] },
     { k: "playlist", label: "Добавить в плейлист", texts: ["Добавить в плейлист"] },
     { k: "archive", label: "Сохранить в архив", texts: ["Сохранить в архив", "Сохраняется в архив…"] },
     { k: "share", label: "Поделиться", texts: ["Поделиться"] },
@@ -61,7 +62,7 @@ import { likesOpen } from "../pages/likes.js";
   //   * строка с кнопкой «⋯» и нижняя панель (#pMore) — меню трека у курсора (можно выключить: #tmRight);
   //   * пустое место «Лайков», настроек, «Моей волны», боковая панель — свои меню;
   //   * всё остальное в окне — общее меню (pageMenu): «Назад», настройки, последние стили.
-  // Модуль, который рисует своё меню по правому щелчку (studio.js), зовёт preventDefault — сюда он уже не доходит.
+  // Модуль, который рисует своё меню по правому щелчку, зовёт preventDefault — сюда он уже не доходит.
   const EDIT = 'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, [contenteditable]';
   document.addEventListener("contextmenu", (e) => {
     if (e.defaultPrevented) return;
@@ -94,7 +95,8 @@ import { likesOpen } from "../pages/likes.js";
     const wp = $t("wavePage");
     if (wp && !wp.hidden && wp.contains(t) && !t.closest("button, a, .chip, .list, .stwrap")) return waveMenu(x, y, t);
     if (t.closest(".app > .side") && !document.documentElement.classList.contains("side-edit")) return sideMenu(x, y, t);
-    if (t.closest(".app") && !document.documentElement.classList.contains("side-edit")) pageMenu(x, y, t);
+    // и заголовок окна (над .app) — то же общее меню: «Настройки» и быстрая смена стиля
+    if (t.closest(".app, .titlebar") && !document.documentElement.classList.contains("side-edit")) pageMenu(x, y, t);
   });
 
   // общее меню для остального окна (шапка, поиск, альбомы, артисты, статистика, студия, нижняя панель без «⋯»)
@@ -189,6 +191,8 @@ import { likesOpen } from "../pages/likes.js";
   }
   // «Последние стили» внизу меню — кружочки с обложками стилей (боковая панель, «Лайки»)
   function recentRow() {
+    // день и ночь (look/tone.js) — рядом с быстрой сменой стиля
+    if (window.toneToggle) menuItem(window.toneIcon(18), window.toneLabel(), () => window.toneToggle());
     const cards = recent().map((id) => [id, document.querySelector(`.stylecard[data-style="${CSS.escape(id)}"]`)]).filter(([, c]) => c);
     if (cards.length < 2) return;
     menuNote("Последние стили");
@@ -279,6 +283,7 @@ import { likesOpen } from "../pages/likes.js";
         v.dispatchEvent(new Event("change", { bubbles: true }));
       });
       colorsItem(at);
+      recentRow();          // быстрая смена стиля — как в остальных меню
       placeMenu();
     });
   }
@@ -323,6 +328,8 @@ import { likesOpen } from "../pages/likes.js";
     });
   }
   const right = $t("tmRight");
+  // телефон: выключателя нет (mobile/start.js) — меню долгим нажатием открывается всегда
+  if (window.isMobile && !st.right) { st.right = true; save(); }
   if (right) {
     right.checked = st.right;
     right.addEventListener("change", () => { st.right = right.checked; save(); });

@@ -52,3 +52,6 @@
 .ccgrp.ccbulk > summary { flex-wrap: wrap; row-gap: 2px; }
 .ccgrp.ccbulk > summary small { flex-basis: 100%; order: 3; }
 .ccrow.mixed > small { display: inline; font-style: italic; }
+/* день и ночь (look/tone.js): кнопка в «Цветах и шрифте» — во всю ширину, значок перед подписью */
+.tonebtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 10px; }
+.tonebtn svg { flex: none; }

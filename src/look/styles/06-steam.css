@@ -185,7 +185,7 @@
 :root[data-style="steam"] #likes { --ic: var(--i-heart); }
 :root[data-style="steam"] #statsBtn { --ic: var(--i-stats); }
 :root[data-style="steam"] #settingsBtn { --ic: var(--gear); }
-:root[data-style="steam"] #studioBtn { --ic: var(--ly-i-studio); }
+:root[data-style="steam"] .plugnav { --ic: var(--ly-i-plug); }
 :root[data-style="steam"] #friendsBtn { --ic: var(--ly-i-friends); }
 :root[data-style="steam"] #radarBtn { --ic: var(--ly-i-radar); }
 :root[data-style="steam"] #profile { --ic: var(--i-user); }

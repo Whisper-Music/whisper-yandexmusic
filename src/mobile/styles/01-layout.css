@@ -52,7 +52,7 @@ html.mobile .mpico {
 html.mobile .i-wa { --ic: var(--m-i-wa); } html.mobile .i-pen { --ic: var(--m-i-pen); } html.mobile .i-ya { --ic: var(--m-i-ya); } html.mobile .i-find { --ic: var(--m-i-find); }
 html.mobile .i-look { --ic: var(--m-i-look); } html.mobile .i-ui { --ic: var(--m-i-ui); } html.mobile .i-play { --ic: var(--m-i-play); }
 html.mobile .i-out { --ic: var(--m-i-out); } html.mobile .i-int { --ic: var(--m-i-int); } html.mobile .i-data { --ic: var(--m-i-data); }
-html.mobile .i-stats { --ic: var(--ly-i-stats); } html.mobile .i-studio { --ic: var(--ly-i-studio); }
+html.mobile .i-stats { --ic: var(--ly-i-stats); }
 html.mobile .i-queue { --ic: var(--m-i-queue); } html.mobile .i-lyrics { --ic: var(--m-i-lyrics); } html.mobile .i-together { --ic: var(--m-i-together); }
 html.mobile .i-sleep { --ic: var(--m-i-sleep); } html.mobile .i-more { --ic: var(--m-i-more); }
 html.mobile .i-friends { --ic: var(--ly-i-friends); }

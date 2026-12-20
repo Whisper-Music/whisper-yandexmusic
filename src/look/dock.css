@@ -1,0 +1,50 @@
+/* Окна других программ у краёв (look/dock.js, только Windows).
+   Место под них — отступы самого .app (заголовок окна с кнопками остаётся во всю ширину, окна встают под ним);
+   !important — свои темы перестраивают .app, а место под окна нужно всегда. */
+:root.docked body > .app {
+  margin-left: var(--dock-l, 0px) !important;
+  margin-right: var(--dock-r, 0px) !important;
+  height: calc(100% - var(--dock-b, 0px)) !important;
+  width: auto !important;
+}
+/* Мини-вид: панель и плитка плеера стоят position: fixed от краёв окна, а не от .app — без этого
+   плеер оказывается по центру всего окна, то есть под прилепленным окном. Центруем по свободной части. */
+html:root.docked[data-ly-ui="super"] .player {
+  left: calc(var(--dock-l, 0px) + (100vw - var(--dock-l, 0px) - var(--dock-r, 0px)) / 2);
+  bottom: calc(var(--sm-edge) + var(--dock-b, 0px));
+  max-width: calc(100vw - var(--dock-l, 0px) - var(--dock-r, 0px) - 2 * (var(--sm-side) + 2 * var(--sm-edge)));
+}
+html:root.docked[data-ly-ui="super"] .side {
+  left: calc(var(--sm-edge) + var(--dock-l, 0px));
+  top: calc((100vh - var(--dock-b, 0px)) / 2);
+  max-height: calc(100vh - var(--dock-b, 0px) - 2 * var(--sm-bottom));
+}
+html:root.docked[data-ly-ui="super"][data-ly-side="right"] .side { left: auto; right: calc(var(--sm-edge) + var(--dock-r, 0px)); }
+
+/* подсказки, пока чужое окно тащат над приложением: метки у краёв и рамка будущего места */
+.dockhint { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }
+.dockhint .dzprev {
+  position: absolute; opacity: 0; border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent); border: 2px solid var(--accent);
+  transition: left .12s, top .12s, width .12s, height .12s, opacity .12s;
+}
+.dockhint .dzprev.on { opacity: 1; }
+.dockhint .dz {
+  position: absolute; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600;
+  color: var(--text); background: color-mix(in srgb, var(--panel-bg, #0b0618) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35); transition: background .12s, color .12s, transform .12s;
+}
+.dockhint .dz.l { left: 18px; top: 50%; transform: translateY(-50%); }
+.dockhint .dz.r { right: 18px; top: 50%; transform: translateY(-50%); }
+.dockhint .dz.b { bottom: 18px; left: 50%; transform: translateX(-50%); }
+.dockhint .dz.on { background: var(--accent); color: var(--on-accent, #fff); }
+:root[data-base="royal"] .dockhint :is(.dz, .dzprev), :root[data-base="steam"] .dockhint :is(.dz, .dzprev) { border-radius: 3px; }
+:root[data-anim="off"] .dockhint :is(.dz, .dzprev) { transition: none; }
+
+/* карточка в настройках: что прилеплено */
+#dockCard .docklist { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+#dockCard .dockrow { display: flex; align-items: center; gap: 10px; }
+#dockCard .dockt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dockCard .dockrow small { color: var(--muted); }
+#dockCard [hidden] { display: none !important; }

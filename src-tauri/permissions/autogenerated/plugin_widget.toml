@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plugin-widget"
+description = "Enables the plugin_widget command without any pre-configured scope."
+commands.allow = ["plugin_widget"]
+
+[[permission]]
+identifier = "deny-plugin-widget"
+description = "Denies the plugin_widget command without any pre-configured scope."
+commands.deny = ["plugin_widget"]

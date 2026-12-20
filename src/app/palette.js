@@ -19,19 +19,25 @@ const t = (s) => window.i18n?.t?.(s) ?? s;      // подписи, которы�
 let wrap = null, inp, list, hint, out, items = [], shown = [], sel = 0, found = [], findSeq = 0, findTimer = 0, lastFound = "";
 
 // ---------- что можно найти ----------
-const PAGES = [["wave", "Моя волна"], ["likes", "Лайки"], ["statsBtn", "Статистика"], ["radarBtn", "Радар новинок"], ["studioBtn", "Студия"],
+const PAGES = [["wave", "Моя волна"], ["likes", "Лайки"], ["statsBtn", "Статистика"], ["radarBtn", "Радар новинок"],
   ["friendsBtn", "Друзья"], ["settingsBtn", "Настройки"], ["profile", "Профиль"]];
 // i18n-off — слова, по которым ещё находится пункт; на экран не выводятся
 const SEEK = {
   page: "страница раздел открыть", style: "стиль тема оформление", full: "обложка текст песни караоке", eq: "частоты басы звук eq",
   colors: "цвет панели кнопки палитра", add: "ссылка youtube soundcloud файл с компьютера", keys: "горячие клавиши сочетания f1 клавиатура",
+  adhd: "сдвг adhd мини альбом повтор по кругу похожие",
+  tone: "ночь день ночной дневной тёмная светлая тема режим солнце луна dark light",
   news: "что нового изменения версии обновление история changelog", tour: "знакомство обучение подсказки первый запуск помощь"
 };
 // i18n-on
 const ACTIONS = [
   ["Плеер на весь экран", SEEK.full, () => openFull()],
   ["Эквалайзер", SEEK.eq, () => window.eqOpen?.(), () => !!window.eqOpen],
+  // мини-альбом из того, что играет (player/adhd.js)
+  ["Мини-альбом из этого трека", SEEK.adhd, () => window.adhdAlbum?.(queue[current]), () => !!window.adhdAlbum && !!queue[current]],
   ["Тонкая настройка цветов", SEEK.colors, () => openColorEditor()],
+  // день и ночь (look/tone.js): светлая пара тёмного стиля или тёмная — светлого
+  ["Ночной или дневной режим", SEEK.tone, () => window.toneToggle?.(), () => !!window.toneToggle],
   ["Добавить трек…", SEEK.add, () => window.addTrack?.(), () => !!window.addTrack],
   ["Список клавиш", SEEK.keys, () => window.kbHelp?.(), () => !!window.kbHelp],
   ["Что нового", SEEK.news, () => window.whatsNew?.(), () => !!window.whatsNew],

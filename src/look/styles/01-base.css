@@ -265,6 +265,19 @@ a { color: var(--accent); }
 .lastAlbum small { display: block; margin-top: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
 .lastAlbum b { display: block; margin: 4px 0 2px; }
 .lastAlbum span { color: var(--muted); font-size: 13px; }
+/* «Любимое» у автора (pages/artist.js): отдельная плитка #artFav.lastAlbum под последним релизом, щелчок — список этих треков */
+.artfav small { margin-top: 0; }
+.artfav b { font-size: 22px; transition: color .15s; }
+.artfav:hover b { color: var(--accent); }
+.artfav .favparts { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; }
+.artfav .favparts span { font-size: 12.5px; }
+/* две плитки справа от списка: сетка — список слева, справа релиз и под ним «Любимое» (обе прокручиваются со страницей) */
+@media (min-width: 881px) {
+  .cols:has(> .artfav:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 220px; grid-template-rows: auto 1fr; gap: 0 28px; align-items: start; }
+  .cols:has(> .artfav:not([hidden])) > .list { grid-column: 1; grid-row: 1 / span 2; }
+  .cols:has(> .artfav:not([hidden])) > .lastAlbum { grid-column: 2; width: auto; position: static; }
+  .cols > .lastAlbum:not([hidden]) + .artfav { margin-top: 14px; }
+}
 .t.link { cursor: pointer; }
 .t.link:hover { text-decoration: underline; }
 .list img.rnd { border-radius: 50%; }
@@ -305,6 +318,7 @@ a { color: var(--accent); }
   .lastAlbum { order: -1; position: static; width: 100%; display: grid; grid-template-columns: 64px 1fr; gap: 0 12px; align-items: center; padding: 10px; }
   .lastAlbum img { grid-row: 1 / 4; width: 64px; }
   .lastAlbum small { margin-top: 0; }
+  .cols > .artfav { display: block; }
   .player { grid-template-columns: minmax(110px, 190px) 1fr 88px; gap: 12px; padding: 14px 14px 10px; }
   .cover { width: 40px; height: 40px; }
   .time { width: 34px; }

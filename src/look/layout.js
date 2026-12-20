@@ -39,6 +39,15 @@
   // стиль не выдерживает «Скрывать закреплённые» (settings → "features": { "pinHide": false }): режим не применяется,
   // выбор пользователя сохраняется и вернётся вместе с другим стилем (main.js → applyHooks)
   let noPinHide = false;
+  // узкое место под интерфейс (рядом прилеплены окна других программ — look/dock.js): на время включается мини-вид
+  // (он и сделан для маленького окна; свёрнутый плеер в некоторых темах наезжает кнопками друг на друга),
+  // выбор пользователя не меняется и вернётся, как только места станет больше
+  let compact = false;
+  window.layoutCompact = (on) => {
+    if (compact === !!on) return;
+    compact = !!on; apply();
+    window.dispatchEvent(new Event("resize"));
+  };
   window.layoutNoPinHide = (on) => {
     if (noPinHide === !!on) return;
     noPinHide = !!on; apply();
@@ -46,15 +55,16 @@
   };
   // в мини-вид боковая панель — всегда значками (правила свёрнутой панели), нижняя — своя раскладка,
   // закреплённые — закладками сверху (колонке сбоку негде встать); выбор пользователя для обычного вида сохраняется
-  const isSuper = () => !locked && ly.ui === "super";
+  const isSuper = () => !locked && (ly.ui === "super" || compact);
   const SUPER = { sb: "mini", pl: "full", pins: "top" };
-  const eff = (k) => (locked ? DEF[k] : isSuper() && k in SUPER ? SUPER[k] : k === "pinhide" && noPinHide ? "off" : ly[k]);
+  const eff = (k) => (locked ? DEF[k] : k === "ui" ? (isSuper() ? "super" : "normal") : isSuper() && k in SUPER ? SUPER[k]
+    : k === "pinhide" && noPinHide ? "off" : ly[k]);
   function apply() {
     for (const k of Object.keys(OPTS)) root.setAttribute("data-ly-" + k, eff(k));
     superDom(isSuper());
     // свои размеры панелей (CSS-правила в layout.css действуют, только пока стоит атрибут)
-    const useSw = !locked && !isSuper() && ly.sw > 0 && ly.sb !== "mini";
-    const usePh = !locked && !isSuper() && ly.ph > 0 && ly.pl !== "mini";
+    const useSw = !locked && !isSuper() && ly.sw > 0 && eff("sb") !== "mini";
+    const usePh = !locked && !isSuper() && ly.ph > 0 && eff("pl") !== "mini";
     if (useSw) { root.style.setProperty("--ly-sw", ly.sw + "px"); root.setAttribute("data-ly-sw", ""); }
     else { root.style.removeProperty("--ly-sw"); root.removeAttribute("data-ly-sw"); }
     if (usePh) { root.style.setProperty("--ly-ph", ly.ph + "px"); root.setAttribute("data-ly-ph", ""); }
@@ -161,7 +171,7 @@
   let hintShown = false;
   function toggleSuper() {
     if (locked) { if (typeof showToast === "function") showToast("Стиль задаёт расположение сам — мини-вид с ним не работает", 3500); return; }
-    set("ui", isSuper() ? "normal" : "super");
+    set("ui", ly.ui === "super" ? "normal" : "super");
     if (isSuper() && !hintShown && typeof showToast === "function") {
       hintShown = true;
       showToast("Мини-вид: Ctrl+Shift+M или двойной щелчок по пустому месту панели — обычный вид", 5000);
@@ -314,9 +324,10 @@
     };
     // таймеры не перезапускаются на каждое движение мыши — иначе, пока водишь курсором, панель не спряталась бы никогда;
     // сразу после закрытия не открываем заново: интерфейс съехал обратно и край мог оказаться под курсором
+    let movingUntil = 0;                // окно двигают или тянут за край — до этого времени не открываем
     const open = () => {
       clearTimeout(tClose); tClose = 0;
-      if (tOpen || isOpen() || !on() || Date.now() - closedAt < 250) return;
+      if (tOpen || isOpen() || !on() || Date.now() - closedAt < 250 || Date.now() < movingUntil) return;
       tOpen = setTimeout(() => { tOpen = 0; toggle(true); }, PEEK_OPEN_MS);
     };
     const close = () => {
@@ -325,6 +336,23 @@
       tClose = setTimeout(() => { tClose = 0; toggle(false); }, PEEK_CLOSE_MS);
     };
     const keep = () => { clearTimeout(tClose); tClose = 0; };
+    // сразу и без таймеров: окно тащат (за заголовок или край), чужое окно прилепляют (dock.js)
+    const shut = () => { clearTimeout(tOpen); tOpen = 0; clearTimeout(tClose); tClose = 0; toggle(false); };
+    window.pinPeekClose = shut;
+    // Пока окно двигают, WebView присылает обманчивые наведения (полоса сбоку ловит pointerenter), а движений,
+    // по которым панель спряталась бы, нет — она так и висела. Окно движется — прячем и не открываем ещё 0,4 с.
+    try {
+      const w = window.__TAURI__?.window?.getCurrentWindow?.();
+      const moving = () => { movingUntil = Date.now() + 400; if (isOpen() || tOpen) shut(); };
+      w?.listen?.("tauri://move", moving)?.catch?.(() => {});
+      w?.listen?.("tauri://resize", moving)?.catch?.(() => {});
+    } catch {}
+    // пока окно тащат, Windows не присылает движений мыши: закладки, открытые наведением на заголовок,
+    // так и висели до следующего наведения. Нажал на заголовок мимо закладок и кнопок — прячем сразу
+    document.addEventListener("pointerdown", (e) => {
+      const t = e.target;
+      if (isOpen() && t?.closest?.(".titlebar") && !t.closest(".tabs, #pinRail, .tbctl")) shut();
+    }, true);
 
     // ---- сверху ----
     // граница — верх поиска в боковой панели (в свёрнутой панели — кружок поиска); без поиска — верх панели + 24px.
@@ -341,6 +369,7 @@
     };
     document.addEventListener("pointermove", (e) => {
       if (!on() || root.getAttribute("data-ly-pins") !== "top") return;
+      if (e.buttons && !isOpen()) return;                          // что-то тащат — не открываем
       const tabs = document.getElementById("tabs");
       if (!tabs?.classList.contains("pins")) return;             // закреплённых нет — открывать нечего
       // открыто: держим, пока курсор выше прежней границы или над закладками (+ немного под ними);

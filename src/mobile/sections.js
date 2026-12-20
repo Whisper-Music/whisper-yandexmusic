@@ -20,7 +20,7 @@ function navBar() {
   if (!main || !pr) return;
   const mark = () => {
     const p = main.dataset.page;
-    root.classList.toggle("m-inprofile", ["statsBtn", "settingsBtn", "studioBtn", "remoteBtn", "friendsBtn", "mprofile"].includes(p));
+    root.classList.toggle("m-inprofile", ["statsBtn", "settingsBtn", "remoteBtn", "friendsBtn", "mprofile"].includes(p));
   };
   new MutationObserver(mark).observe(main, { attributes: true, attributeFilter: ["data-page"] });
   mark();
@@ -102,7 +102,6 @@ function buildProfile(main) {
     b.onclick = () => waOpen();
     tiles.append(b);
   }
-  tile("studioBtn", "i-studio", "Студия");
   // друзья (core/friends.js) — через Whisper Archive, поэтому здесь, а не в нижней панели
   tile("friendsBtn", "i-friends", "Друзья");
   // пульт (core/remote.js): управлять компьютером с телефона

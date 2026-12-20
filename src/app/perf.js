@@ -437,6 +437,17 @@
       ["тост и диалог", async () => { M.showToast("проверка", 800); const a = !M.toast.hidden; M.hideToast(); const p = M.modal({ title: "проверка" }); await wait(200); const has = !!document.querySelector(".modalbox"); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(200); return a && M.toast.hidden && has; }],
       ["станции", async () => { tap("#wave", "волна"); await wait(500); M.setStations(true); await wait(1500); const ok = !document.getElementById("stations").hidden; M.setStations(false); return ok; }],
       ["динамический фон", async () => { await M.dynUpdate(queue[current], true); return true; }],
+      // день и ночь (look/tone.js): текст стиля меняет светлоту на противоположную, второе нажатие возвращает как было
+      ["день и ночь", async () => {
+        if (!window.toneToggle) return "нет tone.js";
+        const lum = () => { const m = /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(getComputedStyle(document.body).color); return m ? (+m[1] * 0.3 + +m[2] * 0.59 + +m[3] * 0.11) / 255 : 0.5; };
+        const before = lum(), t0 = performance.now();
+        window.toneToggle(); await wait(300);
+        const flipped = document.documentElement.classList.contains("tone-flip") && Math.abs(lum() - before) > 0.4, ms = Math.round(performance.now() - t0 - 300);
+        window.toneToggle(); await wait(300);
+        const back = !document.documentElement.classList.contains("tone-flip") && Math.abs(lum() - before) < 0.02;
+        return flipped && back ? true : `перекраска ${flipped ? "ok" : "нет"}, возврат ${back ? "ok" : "нет"} (${ms} мс)`;
+      }],
       ["цвета", async () => { M.openColorEditor("btnBg"); await wait(400); const ok = !!document.querySelector(".ccmodal .ccrow"); esc(); await wait(200); return ok && !document.querySelector(".ccmodal"); }],
       ["плеер на весь экран", async () => { M.openFull(); await wait(600); const open = !document.getElementById("full").hidden; M.closeFull(); await wait(200); return open && document.getElementById("full").hidden; }],
       ["визуализатор", async () => { const was = cfg.viz; cfg.viz = true; M.applyViz(); await wait(1500); const ok = typeof window.vizFrame === "function" && (!document.getElementById("wavePage").hidden ? viz.run : true); cfg.viz = was; M.applyViz(); return ok; }],
@@ -447,12 +458,15 @@
         const ok = !!cli.querySelector(".cl.hd") && [...cli.querySelectorAll(".cl.hl")].some((d) => d.textContent.startsWith("» ")) && cli.classList.contains("party");
         await cmd("clear"); window.cliMount(null); const off = !document.body.classList.contains("cli-on") && !cli.classList.contains("party");
         if (h === null) localStorage.removeItem("ym_cli_hist"); else localStorage.setItem("ym_cli_hist", h); return ok && off; }],
-      // студия (выключена по умолчанию — проверяем модули): сводка по звуку на синтетическом треке и «Поделиться»
-      ["студия: сводка и поделиться", async () => { const [inf, shr] = await Promise.all([import("/pages/studioinfo.js"), import("/pages/studioshare.js")]);
-        const sr = 22050, b = new AudioBuffer({ length: sr * 4, sampleRate: sr, numberOfChannels: 1 }), d = b.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = 0.3 * Math.sin(2 * Math.PI * 220 * i / sr) * (i % (sr / 2) < 800 ? 1 : 0.2);   // такт 120 BPM
-        const r = inf.studioAnalyze(b); inf.paintInfo(null);
-        return !!r && isFinite(r.rmsDb) && typeof shr.share === "function" && typeof window.studioOpenShared === "function" ? true : "сводка: " + JSON.stringify(r); }],
+      // свои треки: модули на месте, «Поделиться через архив» подключён
+      ["свои треки", async () => { const [own, shr] = await Promise.all([import("/library/owntracks.js"), import("/library/ownshare.js")]);
+        return Array.isArray(own.allItems()) && typeof shr.share === "function" && typeof window.studioOpenShared === "function" && typeof window.studioAll === "function"; }],
+      // телевизор: вывод в приложении, выбор — плагин «Телевизор» (разрешение «cast»)
+      ["телевизор: мост для плагина", () => { const c = window.cast, s = c?.state?.();
+        return !!s && Array.isArray(s.found) && typeof c.scan === "function" && typeof c.pick === "function" && typeof c.off === "function" && !document.getElementById("castCard"); }],
+      // песочница плагинов: служебная страница протокола wplug пробует выбраться — IPC, сеть, хранилище, окно приложения
+      ["плагины: песочница", async () => { if (window.__WEB__) return true; if (typeof window.plugSelftest !== "function") return "нет plugSelftest";
+        const r = await window.plugSelftest(); return r && r.ok ? true : `песочница: с guard — ${r.guarded}; без — ${r.raw}`; }],
       // командная строка (Ctrl+K): команда консоли с выводом в окне, стиль по названию, закрытие по Esc
       ["командная строка", async () => { if (!window.openPalette) return "нет openPalette"; window.openPalette("vol"); await wait(200);
         const i = document.querySelector(".cpalinput"), key = (k) => i.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));

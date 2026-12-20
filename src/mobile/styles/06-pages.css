@@ -85,3 +85,5 @@ html.mobile .main:is([data-page="album"], [data-page="artist"]) .head #dlAllBtn.
 html.mobile .main:is([data-page="album"], [data-page="artist"]) .cols { display: flex !important; flex-direction: column; align-items: stretch !important; gap: 12px; }
 html.mobile .main:is([data-page="album"], [data-page="artist"]) .cols > .list { flex: 1 1 auto; width: auto !important; max-width: none !important; order: 2; }
 html.mobile .main:is([data-page="album"], [data-page="artist"]) .cols > .lastAlbum:not([hidden]) { order: 1; width: auto !important; max-width: none !important; }
+/* «Любимое» у автора — следом за релизом, текстом в столбик (без сетки картинки) */
+html.mobile .main[data-page="artist"] .cols > .artfav:not([hidden]) { display: block !important; }

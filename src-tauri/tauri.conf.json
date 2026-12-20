@@ -22,7 +22,7 @@
       }
     ],
     "security": {
-      "capabilities": ["default", "yandex-read", "yandex-write", "secrets", "archive", "mini", "notify"],
+      "capabilities": ["default", "yandex-read", "yandex-write", "secrets", "archive", "mini", "notify", "plugwidget"],
       "csp": {
         "default-src": "'none'",
         "script-src": "'self'",
@@ -30,7 +30,8 @@
         "require-trusted-types-for": "'script'",
         "trusted-types": "default whisper-raw",
         "style-src": "'self' blob:",
-        "img-src": "'self' data: blob: https://*.yandex.net https://*.yandex.ru https://cdn.discordapp.com/avatars/",
+        "img-src": "'self' data: blob: https://*.yandex.net https://*.yandex.ru https://cdn.discordapp.com/avatars/ http://wplug.localhost wplug://localhost http://ymlocal.localhost ymlocal://localhost",
+        "frame-src": "http://wplug.localhost wplug://localhost",
         "media-src": "'self' blob: https://*.yandex.net http://wa.localhost wa://localhost http://ymlocal.localhost ymlocal://localhost",
         "connect-src": "'self' ipc: http://ipc.localhost",
         "font-src": "'self' data: blob:",

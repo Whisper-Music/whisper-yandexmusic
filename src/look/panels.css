@@ -3,6 +3,8 @@
 .sbl { display: grid; gap: 6px; margin: 10px 0 4px; position: relative; }
 .sbl [hidden] { display: none !important; }
 #stuCard > h3[title] { cursor: help; }
+/* «Статистика» выключена (Интерфейс → «Панели»): кнопки нет ни в обычной, ни в свёрнутой панели (там у .nav свой display) */
+html.no-statsbtn .side > #statsBtn { display: none !important; }
 .sblrow {
   display: grid; grid-template-columns: 30px 1fr 28px 34px; align-items: center; gap: 6px;
   padding: 4px 6px; border-radius: 10px; min-height: 38px;

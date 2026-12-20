@@ -186,7 +186,8 @@ import { ensureVizAudio, outVol } from "./core.js";
     if (cfg.viz && (wave.on || !$("#wavePage").hidden)) chain.push("визуализатор");
     if (window.normWantsGraph()) chain.push("подъём громкости");
     rows.push(["Обработка", inGraph() ? `звуковой граф ${(actx.sampleRate / 1000).toLocaleString("ru-RU")} кГц, 32 бит float${chain.length ? " · " + chain.join(", ") : ""}` : "без обработки, напрямую"]);
-    // устройство
+    // устройство. Телефон: устройство выбирает сам Android, «микшера Windows» и выбора вывода нет
+    if (window.isMobile) { rows.push(["Вывод", "как в телефоне: динамик, наушники или Bluetooth"]); return rows; }
     await loadEndpoints();
     const ep = endpointNow(), o = window.outInfo?.();
     rows.push(["Устройство", ep?.name || o?.label || "системное по умолчанию"]);

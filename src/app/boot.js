@@ -17,6 +17,7 @@
     if (b && typeof b === "object") {
       if (typeof b.style === "string" && /^[a-z0-9][a-z0-9-]{0,47}$/.test(b.style)) root.dataset.style = b.style;
       if (typeof b.base === "string" && /^[a-z]{1,16}$/.test(b.base)) root.dataset.base = b.base;
+      if (b.tone === "light" || b.tone === "dark") root.dataset.bgTone = b.tone;          // тон фона прошлого запуска (look/bgtone.js)
       // только цвет: #rgb / #rrggbb(aa) или rgb()/rgba() из getComputedStyle
       const color = (v) => typeof v === "string" && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(v.trim());
       if (color(b.bg)) { root.style.setProperty("--boot-bg", b.bg.trim()); bootBg = b.bg.trim(); }
@@ -28,7 +29,7 @@
   // идёт, пока грузятся скрипты и стиль, а интерфейс под шторкой проявляется, когда всё готово (finish ниже).
   // на телефоне команды нет (окно у Android одно и показано сразу), а заглушка mobile.js подключается позже этого
   // места — каждый запуск оставлял в журнале ошибку «Command app_ready not found»
-  if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "")) try { window.__TAURI__?.core?.invoke("app_ready", { bg: bootBg }); } catch {}
+  if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") && !(/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1)) try { window.__TAURI__?.core?.invoke("app_ready", { bg: bootBg }); } catch {}
 
   const need = new Set(["bg", "themes"]);
   let done = false;

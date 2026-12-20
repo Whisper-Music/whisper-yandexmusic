@@ -1,0 +1,5 @@
+# пакет Tauri для Swift — его копирует сборка
+/.tauri
+/ios/.build
+/ios/.swiftpm
+/target

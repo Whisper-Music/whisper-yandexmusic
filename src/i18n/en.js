@@ -1150,6 +1150,11 @@ add({
   "Активная вкладка, активная кнопка боковой панели, выбранная кнопка в окне": "Active tab, active sidebar button, selected dialog button",
   "Текст выбранных кнопок": "Selected buttons' text",
   "Тонкая настройка цветов": "Color fine-tuning",
+  // день и ночь (look/tone.js)
+  "Ночной режим": "Night mode", "Дневной режим": "Day mode", "Ночной или дневной режим": "Night or day mode",
+  "Дневной режим — цвета стиля станут светлыми": "Day mode — the style's colors turn light",
+  "Ночной режим — цвета стиля станут тёмными": "Night mode — the style's colors turn dark",
+  "Цвета стиля станут светлыми или тёмными — обложки и обои не меняются": "The style's colors turn light or dark — covers and wallpapers stay the same",
   "Для стиля «{}». Блёклые кружки — «авто»: цвет берётся из основного и второго. Изменения видны сразу.": "For the “{}” style. Faded circles are “auto”: the color comes from the primary and secondary. Changes show right away.",
   "Непрозрачность: влево — прозрачнее": "Opacity: left is more transparent",
   "авто": "auto",
@@ -1563,7 +1568,7 @@ add({
   "{} кан.": "{} ch.",
   "{} бит{} · {} кГц · {}": "{}-bit{} · {} kHz · {}",
   "Сейчас": "Now",
-  "ничего не играет": "nothing is playing",
+ 
   "Скачанный файл": "Downloaded file",
   "Яндекс Музыка": "Yandex Music",
   "Источник": "Source",
@@ -1605,7 +1610,7 @@ add({
   "Лучшее (MP3 320)": "Best (MP3 320)",
 });
 
-// ---------- студия (studio.js, studioinfo.js) ----------
+// ---------- свои треки (library/owntracks.js); остальное — от бывшей «Студии», теперь это плагин ----------
 add({
   "Обрезать можно только трек Яндекс Музыки": "Only Yandex Music tracks can be trimmed",
   "Не удалось загрузить трек: {}": "Couldn't load the track: {}",
@@ -1819,8 +1824,12 @@ add({
     "The remote works through Whisper Archive: sign in to the archive on this and the other device (Settings → Integrations).",
   "Войти в Whisper Archive": "Sign in to Whisper Archive",
   "Нет связи с Whisper Archive — пробую ещё раз…": "No connection to Whisper Archive — retrying…",
-  "Открой Whisper на компьютере и войди в тот же Whisper Archive — компьютер появится здесь.":
-    "Open Whisper on your computer and sign in to the same Whisper Archive — the computer will show up here.",
+  "Здесь появятся другие твои устройства с Whisper, где ты вошёл в тот же Whisper Archive.":
+    "Your other devices with Whisper signed in to the same Whisper Archive will show up here.",
+  "Whisper Archive сейчас не отвечает — друзья появятся, когда связь вернётся.":
+    "Whisper Archive isn't responding right now — your friends will show up when the connection is back.",
+  "как в телефоне: динамик, наушники или Bluetooth": "as set on the phone: speaker, headphones or Bluetooth",
+  "Разделы настроек": "Settings sections",
   "Открой Whisper на телефоне или другом компьютере с тем же Whisper Archive — он появится здесь.":
     "Open Whisper on your phone or another computer with the same Whisper Archive — it will show up here.",
   "«{}» не в сети — открой на нём Whisper.": "“{}” is offline — open Whisper on it.",
@@ -1850,6 +1859,8 @@ add({
   "Такого стиля здесь нет — пришли его файлом": "There's no such style here — send it as a file",
   "Тема с другого устройства не скачалась: {}": "The theme from another device didn't download: {}",
   "слишком часто — подожди немного": "too often — wait a moment",
+  // iPhone: обновление — новый .ipa через SideStore (settings/update.js)
+  "На iPhone новую версию ставит SideStore: скачай .ipa со страницы выпуска и открой его в SideStore.": "On iPhone, SideStore installs new versions: download the .ipa from the release page and open it in SideStore.",
   // телефон: обновление — новый APK (apkupdate.rs, MainActivity.installUpdate)
   "Скачать и установить": "Download and install",
   "Подтверди установку в окне Android — приложение обновится и откроется заново.": "Confirm the install in the Android dialog — the app will update and reopen.",
@@ -2200,6 +2211,16 @@ add({
   "Аватар больше 2 МБ — выбери картинку поменьше": "The avatar is over 2 MB — choose a smaller picture",
   "Аватар не сохранился: {}": "The avatar wasn't saved: {}",
   "Занято {} из {}": "{} of {} used",
+  // тариф в профиле архива (core/profile.js) и места в комнате (core/together.js)
+  "Без подписки": "No subscription", "Подписка до {}": "Subscription until {}",
+  "Место в архиве: занято {} из {}": "Archive space: {} of {} used",
+  "Занято больше, чем даёт тариф — новое не загрузится, пока не освободишь место": "You're using more than your plan allows — nothing new will upload until you free up space",
+  "Комната «Слушать вместе» — до {} человек, считая тебя": "“Listen together” room — up to {} people, including you",
+  "С подпиской Whisper Resonance — {} места и комнаты до {} человек": "With Whisper Resonance — {} of space and rooms for up to {} people",
+  "Мест больше нет: {} из {}. Больше людей — с подпиской Whisper Resonance": "No seats left: {} of {}. More people — with a Whisper Resonance subscription",
+  "Мест больше нет: {} из {}": "No seats left: {} of {}",
+  "Мест нет — позвать некого": "No seats left — can't invite anyone", "Комната заполнена": "The room is full",
+  "Мест в комнате: {}": "Seats in the room: {}",
   "в архиве с {}": "in the archive since {}",
   "Альбомы · {}": "Albums · {}", "Лайки · {}": "Likes · {}", "Друзья · {}": "Friends · {}",
   "Заявки в друзья: {}": "Friend requests: {}",
@@ -2254,7 +2275,7 @@ add({
   "Вставь ссылку на трек": "Paste a link to a track",
   // синхронизация своих треков через архив (libsync.js)
   "Синхронизировать через Whisper Archive": "Sync via Whisper Archive",
-  "Свои треки — по ссылке, свои файлы и версии студии — хранятся в Whisper Archive вместе с местом в «Лайках»: на телефоне и другом компьютере будет то же самое. Файлы занимают место в архиве (5 ГБ на аккаунт). Нужен вход в архив (Настройки → Интеграции)": "Your own tracks — from links, your files and studio versions — are kept in Whisper Archive together with their place in Likes: your phone and other computers show the same. Files use archive space (5 GB per account). Requires signing in to the archive (Settings → Integrations)",
+  "Свои треки — по ссылке, свои файлы и версии студии — хранятся в Whisper Archive вместе с местом в «Лайках»: на телефоне и другом компьютере будет то же самое. Файлы занимают место в архиве (1 ГБ на аккаунт, с подпиской Whisper Resonance — 10 ГБ). Нужен вход в архив (Настройки → Интеграции)": "Your own tracks — from links, your files and studio versions — are kept in Whisper Archive together with their place in Likes: your phone and other computers show the same. Files use archive space (1 GB per account, 10 GB with a Whisper Resonance subscription). Requires signing in to the archive (Settings → Integrations)",
   "Синхронизировать": "Sync now",
   "Синхронизация выключена": "Sync is off",
   "Нужен вход в Whisper Archive — Настройки → Интеграции": "Sign in to Whisper Archive — Settings → Integrations",
@@ -2431,6 +2452,15 @@ add({
   "Цвета, свечение, затемнение и прозрачность — без своего фона": "Colors, glow, dimming and transparency — without a custom background",
   "Фон, цвета, свечение, затемнение, прозрачность и эффекты": "Background, colors, glow, dimming, transparency and effects",
   "Эффекты темы и интро при запуске": "Theme effects and startup intro",
+  "Эффекты темы, текст под фон и интро при запуске": "Theme effects, text vs background and startup intro",
+  "Текст под фон": "Text vs background",
+  "Светлый текст": "Light text",
+  "Тёмный текст": "Dark text",
+  "Для тёмного фона": "For a dark background",
+  "Для светлого фона": "For a light background",
+  "Тема сама подбирает цвет текста по яркости фона: обоев или обложки": "The theme picks the text color by how bright the background is: wallpaper or cover",
+  "Сейчас фон тёмный — текст светлый": "Background is dark now — text is light",
+  "Сейчас фон светлый — текст тёмный": "Background is light now — text is dark",
   "Какие действия показывать в меню «⋯»": "Which actions to show in the «⋯» menu",
   "Щёлкни — шрифт сразу применится": "Click — the font applies right away",
   "Открыт во вкладке браузера": "Open in a browser tab",
@@ -2827,6 +2857,103 @@ add({
   "В свой альбом или в новый, а копия — в «Скачанных» на этом устройстве": "Into your album or a new one, with a copy in “Downloaded” on this device",
   "В «Скачанных» и в «Моих версиях» студии, без лайка": "In “Downloaded” and in the studio's “My versions”, without a like",
   "«{}» сохранён в «Скачанных»": "“{}” saved to “Downloaded”",
+  // свои шрифты (look/uifont.js, look/userfonts.js)
+  "Свои шрифты": "Custom fonts", "свой": "custom", "Удалить шрифт": "Delete font",
+  "свой · {} начертания": num("custom · {} styles"), "свой · {} начертаний": num("custom · {} styles"),
+  "Шрифт «{}» удалён": "Font “{}” deleted", "Добавить шрифт…": "Add font…",
+  "Файлы .ttf, .otf или zip-архив со шрифтами. Можно и просто перетащить их в окно": ".ttf or .otf files, or a zip archive with fonts. You can also just drag them into the window",
+  "Щёлкни — шрифт сразу применится. Свои шрифты — кнопкой внизу или перетаскиванием в окно": "Click to apply a font right away. Add your own with the button below or by dragging them into the window",
+  "Шрифты добавляются…": "Adding fonts…", "Шрифт «{}» добавлен и выбран": "Font “{}” added and selected",
+  "Добавлено шрифтов: {}": num("Fonts added: {}"), "{} (не добавлено: {})": "{} (not added: {})", "Не добавлено: {}": "Not added: {}",
+  "Шрифтов не нашлось": "No fonts found", "Выбрать": "Choose", "Шрифты на компьютере": "Fonts on this computer",
+  "архив повреждён": "the archive is damaged", "архив повреждён (нет оглавления zip)": "the archive is damaged (no zip directory)",
+  "в архиве слишком много файлов": "too many files in the archive", "архив повреждён (оглавление)": "the archive is damaged (directory)",
+  "«{}» в архиве зашифрован": "“{}” in the archive is encrypted", "шрифты в архиве слишком большие": "the fonts in the archive are too large",
+  "архив повреждён («{}»)": "the archive is damaged (“{}”)",
+  "{}: архив больше {} МБ": "{}: the archive is larger than {} MB", "{}: в архиве нет шрифтов .ttf или .otf": "{}: no .ttf or .otf fonts in the archive",
+  "{}: больше {} МБ": "{}: larger than {} MB", "{}: это не шрифт .ttf или .otf (или файл повреждён)": "{}: not a .ttf or .otf font (or the file is damaged)",
+  "{}: своих шрифтов уже {}": "{}: there are already {} custom fonts", "{}: свои шрифты заняли бы больше {} МБ": "{}: custom fonts would take more than {} MB",
+  "{}: шрифт не загрузился ({})": "{}: the font didn't load ({})",
+});
+
+// ---------- плагины (app/plugins.js) ----------
+add({
+  "Плагины": "Plugins", "Библиотека плагинов": "Plugin library", "Библиотека плагинов…": "Plugin library…", "Установить из файла…": "Install from file…",
+  "Во вкладке браузера плагины не работают — только в окне приложения.": "Plugins don't work in the browser tab — only in the app window.",
+  "Дополнения к приложению: свои страницы, пункты в меню трека и другое. Каждый плагин работает в песочнице — без сети, без доступа к файлам и к аккаунту — и при установке показывает, что ему будет можно":
+    "Add-ons for the app: their own pages, track menu items and more. Each plugin runs in a sandbox — no network, no access to files or your account — and shows what it will be allowed to do when you install it",
+  "Своя страница в боковой панели": "Its own page in the sidebar", "Свои пункты в меню трека «⋯»": "Its own items in the track “⋯” menu",
+  "Видеть, что играет, и ставить на паузу": "See what's playing and pause it",
+  "Читать звук треков Яндекса (для обработки и анализа)": "Read the audio of Yandex tracks (for processing and analysis)",
+  "Свои треки: видеть список, сохранять новые версии, включать их": "Your own tracks: see the list, save new versions, play them",
+  "подтверди": "confirm", "пустой ключ": "empty key", "данных плагина больше 256 КБ": "plugin data is larger than 256 KB",
+  "у пункта нужны id и label": "a menu item needs an id and a label", "не больше 5 пунктов меню": "no more than 5 menu items",
+  "звук — только у треков Яндекс Музыки": "audio is only available for Yandex Music tracks", "только у треков Яндекс Музыки": "only for Yandex Music tracks",
+  "это не свой трек": "this isn't one of your own tracks", "обрезать можно только трек Яндекс Музыки": "only Yandex Music tracks can be trimmed",
+  "нужно название": "a title is needed", "нет такого действия: {}": "no such action: {}", "плагину не разрешено: {}": "the plugin isn't allowed: {}",
+  "слишком много запросов сразу": "too many requests at once", "файл плагина больше 40 МБ": "the plugin file is larger than 40 MB",
+  "это не плагин (.wplug — zip-архив)": "this isn't a plugin (.wplug is a zip archive)", "в архиве нет plugin.json": "no plugin.json in the archive",
+  "в плагине больше {} файлов": "the plugin has more than {} files", "плагин больше 30 МБ": "the plugin is larger than 30 MB",
+  "«{}» сжат неизвестным способом": "“{}” uses an unknown compression method",
+  "Обновить плагин?": "Update the plugin?", "Установить плагин?": "Install the plugin?",
+  "Плагин работает в песочнице: без доступа к сети, к файлам на компьютере и к аккаунту Яндекса. Ему будет можно:":
+    "The plugin runs in a sandbox: no access to the network, files on the computer or your Yandex account. It will be allowed to:",
+  "Плагин работает в песочнице: без доступа к сети, к файлам на компьютере и к аккаунту Яндекса. Ему будет можно:{}":
+    "The plugin runs in a sandbox: no access to the network, files on the computer or your Yandex account. It will be allowed to:{}",
+  "новое": "new", "только хранить свои настройки": "only keep its own settings", "Сейчас установлена версия {}.": "Version {} is installed now.",
+  "Плагины работают только в окне приложения": "Plugins only work in the app window",
+  "Плагин «{}» установлен": "Plugin “{}” installed", "Плагин «{}» обновлён": "Plugin “{}” updated",
+  "Не удалось установить плагин: {}": "Couldn't install the plugin: {}", "Не удалось открыть плагин: {}": "Couldn't open the plugin: {}",
+  "Плагины из репозитория Whisper-Music/whisper-plugins. Каждый работает в песочнице и просит разрешения при установке.":
+    "Plugins from the Whisper-Music/whisper-plugins repository. Each runs in a sandbox and asks for permissions when installed.",
+  "Библиотека недоступна: {}": "The library is unavailable: {}", "Пока пусто.": "Nothing here yet.", "Просит: {}": "Asks for: {}",
+  "Установлен": "Installed", "Не удалось скачать плагин: {}": "Couldn't download the plugin: {}",
+  "Плагинов пока нет — загляни в библиотеку.": "No plugins yet — take a look at the library.",
+  "из библиотеки": "from the library", "из файла": "from a file", "Можно: {}": "Allowed: {}",
+  "Выключить плагин": "Turn off the plugin", "Включить плагин": "Turn on the plugin", "Удалить плагин": "Delete plugin", "Удалить плагин?": "Delete the plugin?",
+  "«{}» и его настройки удалятся. Свои треки, сохранённые через него, останутся.": "“{}” and its settings will be deleted. Your own tracks saved with it will stay.",
+});
+
+// ---------- плагины: короткие разрешения (app/plugins.js) ----------
+add({
+  "Своя страница": "Own page", "Разрешения…": "Permissions…", "Виджет на рабочем столе": "Desktop widget", "Виджет на рабочий стол": "Widget on desktop",
+  "Убрать виджет": "Remove widget", "Убрать окно плагина с рабочего стола": "Remove the plugin window from the desktop",
+  "Показать окно плагина на рабочем столе": "Show the plugin window on the desktop", "Убрать с рабочего стола": "Remove from desktop",
+  "Виджет": "Widget", "в виджете недоступно: {}": "not available in a widget: {}", "из плагина · {}": "from a plugin · {}", "{}: сохранить трек?": "{}: save the track?",
+  "«{}» ({} МБ) сохранится на этом компьютере своим треком — он появится в «Лайки» → «Скачанные».": "“{}” ({} MB) will be saved on this computer as your own track — it will appear in Likes → Downloaded.",
+  "«{}» сохранится на этом компьютере своим треком — он появится в «Лайки» → «Скачанные».": "“{}” will be saved on this computer as your own track — it will appear in Likes → Downloaded.",
+  "Этот плагин уже сохранил {} из 50 треков, {} МБ из 2 ГБ.": "This plugin has already saved {} of 50 tracks, {} MB of 2 GB.",
+  "Не спрашивать до перезапуска приложения": "Don't ask until the app restarts", "Не сохранять": "Don't save",
+  "нет звука": "no audio", "файл больше 150 МБ": "the file is larger than 150 MB", "исходник — только трек Яндекс Музыки": "the source must be a Yandex Music track",
+  "сохранение отклонено": "saving was declined", "Сеть: {}": "Network: {}", "сеть: {}": "network: {}",
+  "Плагин не из библиотеки Whisper": "This plugin isn't from the Whisper library",
+  "Ставь плагины только из источников, которым доверяешь. Плагины из неизвестных мест лучше не запускать.": "Only install plugins from sources you trust. It's better not to run plugins from unknown places.",
+  "С доступом к сайту плагин сможет отправлять туда данные, которые ему доступны (например, звук треков). Включай, только если доверяешь и плагину, и этому сайту.": "With access to a site, the plugin can send it any data it can reach (for example, track audio). Only turn it on if you trust both the plugin and the site.",
+  "неверный адрес": "invalid address", "плагину не разрешён доступ к {}": "the plugin isn't allowed to access {}", "не удалось сжать обложку": "couldn't compress the cover", "Не выдано": "Not granted", "Разрешений нет": "No permissions", "Выдано {} из {}": "{} of {} granted",
+  "Без разрешения плагин не сможет сделать этого — часть его возможностей может не работать.": "Without a permission the plugin can't do that — some of its features may not work.", "Карточка в настройках": "Settings card", "карточка в настройках": "settings card", "Пункты в меню трека": "Track menu items", "Плеер: что играет и управление": "Player: what's playing and controls", "плеер: что играет и управление": "player: what's playing and controls", "Лайки текущего трека": "Likes for the current track", "Новые разрешения выключены — включи те, что готов дать.": "New permissions are off — turn on the ones you're willing to give.", "запрос больше 4 МБ — для больших файлов есть Whisper.net.transfer": "the request is larger than 4 MB — use Whisper.net.transfer for big files", "передача отклонена": "transfer declined", "{}: большая передача": "{}: large transfer", "Плагин отправит {} МБ на {} и получит ответ (до 300 МБ, до 15 минут).": "The plugin will send {} MB to {} and receive a reply (up to 300 MB, up to 15 minutes).", "Плагин скачает с {} до 300 МБ (до 15 минут).": "The plugin will download up to 300 MB from {} (up to 15 minutes).", "Отправляется то, что плагину доступно (например, звук трека). Соглашайся, только если доверяешь и плагину, и сайту.": "It sends whatever the plugin can access (for example, track audio). Agree only if you trust both the plugin and the site.", "Не спрашивать для этого сайта до перезапуска приложения": "Don't ask for this site until the app restarts", "Не отправлять": "Don't send", "Отправить": "Send", "Радио «{}» · сменить": "Radio «{}» · change", "{} · радио": "{} · radio", "станций — не больше 30": "no more than 30 stations", "адрес станции не выдан плагину: {}": "the station address isn't granted to the plugin: {}", "{} — радио от плагина «{}»": "{} — radio from plugin «{}»", "Радио: {}": "Radio: {}", "радио: {}": "radio: {}", "Выключить радио": "Turn off the radio", "Радио «{}» выключено": "Radio «{}» turned off", "радио · плагин «{}»": "radio · plugin «{}»", "Радио от плагина «{}»": "Radio from plugin «{}»", "Радио «{}»: {}": "Radio «{}»: {}", "{}: радио «{}»": "{}: radio «{}»", "адрес станции — http:// или https://": "a station address is http:// or https://", "плагину не разрешено радио": "the plugin isn't allowed to play radio", "радио здесь не поддерживается": "radio isn't supported here", "формат станции не поддерживается ({}) — играют MP3 и AAC": "the station format isn't supported ({}) — MP3 and AAC play", "поток не декодируется": "the stream can't be decoded", "Радио": "Radio", "неизвестный": "unknown", "Свои станции в «Жанрах и настроениях»": "Its own stations in “Genres and moods”", "свои станции в «Жанрах и настроениях»": "its own stations in “Genres and moods”", "Плагин «{}»": "Plugin «{}»", "Станция плагина «{}»": "Plugin station «{}»", "станция плагина не прислала треков": "the plugin station sent no tracks", "плагин «{}» не ответил": "plugin «{}» didn't respond", "нужно название раздела": "a section title is needed", "станций — от 1 до 40": "from 1 to 40 stations", "id станции — латиница, цифры и дефис": "a station id is Latin letters, digits and hyphens", "у станции нужна подпись": "a station needs a label", "зерно станции — например, genre:rock или track:12345: {}": "station seed — for example, genre:rock or track:12345: {}", "такого запроса нет — ответ опоздал": "no such request — the reply came too late", "Похожих не нашлось — мини-альбом из «{}». Добавь треки: «Добавить в мини-альбом» в их меню": "No similar tracks found — a mini album of «{}». Add tracks with “Add to mini album” in their menus", "Из этого трека мини-альбом не собрать": "Can't build a mini album from this track", "Похожих на «{}» не нашлось. Отметь ещё 1–3 трека в их меню: «Отметить для мини-альбома»": "No tracks similar to «{}» found. Mark 1–3 more tracks in their menus: “Mark for mini album”", "Отмечено уже {} трека — больше в мини-альбом не войдёт": "{} tracks are already marked — no more fit into a mini album", "Отметки для мини-альбома сняты": "Mini album marks cleared", "Для мини-альбома отмечено: {}": "Marked for the mini album: {}", "Собрать": "Build", "Отметь хотя бы 2 трека": "Mark at least 2 tracks", "Мини-альбом: {} по кругу": "Mini album: {} on loop", "«{}» уже в мини-альбоме": "«{}» is already in the mini album", "В мини-альбоме уже {} трека — сначала убери один": "The mini album already has {} tracks — remove one first", "«{}» добавлен в мини-альбом — теперь {}": "«{}» added to the mini album — now {}", "Этот трек играет сейчас — переключи на другой, потом убери": "This track is playing now — switch to another one, then remove it", "«{}» убран из мини-альбома — осталось {}": "«{}» removed from the mini album — {} left", "Убрать из мини-альбома": "Remove from mini album", "Добавить в мини-альбом": "Add to mini album", "Снять отметку для мини-альбома": "Unmark for mini album", "Отметить для мини-альбома": "Mark for mini album", "Собрать мини-альбом из отмеченных ({})": "Build a mini album from marked ({})", "1 трек": "1 track", "Автоматизация: свои программы из списка, свернуть окно": "Automation: its listed programs, minimize the window", "автоматизация: свои программы из списка, свернуть окно": "automation: its listed programs, minimize the window", "Плагин узнаёт, запущены ли {} и открыто ли что-то на весь экран.": "The plugin learns whether {} are running and whether something is fullscreen.", "{}: окно возвращено": "{}: window restored", "Мини-альбом собирается только из треков Яндекс Музыки": "An mini album can only be made from Yandex Music tracks", "Мини-альбом собирается: «{}» и похожие…": "Building a mini album: «{}» and similar…", "похожих треков не нашлось": "no similar tracks found", "Мини-альбом: {} по кругу — «{}» и похожие": "Mini album: {} on loop — «{}» and similar", "Не удалось собрать мини-альбом: {}": "Couldn't build a mini album: {}", "Мини-альбом": "Mini album", "Мини-альбом по кругу: этот трек и похожие ({})": "Mini album on loop: this track and similar ({})", "Собрать из {}": "Build from {}", "2 трека": "2 tracks", "3 трека": "3 tracks", "4 трека": "4 tracks", "Мини-альбом играет по кругу": "Mini album plays on loop", "Мини-альбом по кругу": "Mini album on loop", "мини-альбом по кругу": "mini album on loop", "Мини-альбом из этого трека": "Mini album from this track", "нет номеров треков": "no track numbers", "не больше {} треков за раз": "no more than {} tracks at a time", "номер трека Яндекс Музыки — цифры: {}": "a Yandex Music track number is digits: {}", "таких треков нет или они недоступны": "no such tracks, or they're unavailable", "этот плейлист создан не этим плагином": "this playlist wasn't created by this plugin", "у «{}» нет альбома — Яндекс не даёт добавить такой трек в плейлист": "«{}» has no album — Yandex won't let you add such a track to a playlist", "{} заиграет следующим": "{} will play next", "{} — в конце очереди": "{} — added to the end of the queue", "в очереди нет такого места": "there's no such place in the queue", "включена подборка — {}": "selection started — {}", "пустой запрос": "empty query", "ищутся track, album или artist": "search for track, album or artist", "номер альбома — цифры": "an album number is digits", "номер исполнителя — цифры": "an artist number is digits", "зерно волны — например, track:12345 или genre:rock": "wave seed — for example, track:12345 or genre:rock", "номер трека — цифры": "a track number is digits", "у плагина уже {} плейлистов — удали ненужные": "the plugin already has {} playlists — delete the ones you don't need", "{} на {} дн.": "{} for {} days", "{}: создан плейлист «{}»{}": "{}: playlist «{}» created{}", "в плейлисте плагина не больше {} треков": "a plugin playlist holds no more than {} tracks", "удалён плейлист «{}»": "playlist «{}» deleted", "оформление сейчас недоступно": "styling isn't available right now", "id кнопки — латиница, цифры и дефис": "a button id is Latin letters, digits and hyphens", "место кнопки — head, player или side": "button place — head, player or side", "нужна подпись": "a label is needed", "значок — файл плагина .svg, .png или .webp": "the icon is a plugin file: .svg, .png or .webp", "у плагина не больше 6 кнопок": "a plugin can have no more than 6 buttons", "CSS — строка до 64 КБ": "CSS is a string up to 64 KB", "оформление прячет обязательные кнопки: {}": "the styling hides required buttons: {}", "Очередь: добавлять и переставлять треки": "Queue: add and reorder tracks", "очередь: добавлять и переставлять треки": "queue: add and reorder tracks",
+  "Каталог и рекомендации Яндекса": "Yandex catalog and recommendations", "каталог и рекомендации Яндекса": "Yandex catalog and recommendations",
+  "Свои плейлисты в Яндекс Музыке": "Its own playlists in Yandex Music", "свои плейлисты в Яндекс Музыке": "its own playlists in Yandex Music",
+  "Кнопки и оформление интерфейса": "Buttons and interface look", "кнопки и оформление интерфейса": "buttons and interface look",
+  "{}: {} заиграет следующим": "{}: {} will play next", "{}: {} — в конце очереди": "{}: {} — added to the end of the queue",
+  "{}: «{}» убран из очереди": "{}: «{}» removed from the queue", "{}: включена подборка — {}": "{}: selection started — {}",
+  "{}: создан плейлист «{}»": "{}: playlist «{}» created", "{}: создан плейлист «{}» на {} дн.": "{}: playlist «{}» created for {} days",
+  "{}: удалён плейлист «{}»": "{}: playlist «{}» deleted", "{} — плагин «{}»": "{} — plugin «{}»",
+  "Оформление плагина «{}» спрятало кнопки окна или плеера — оно отключено": "Plugin «{}» styling hid the window or player buttons — it's turned off", "лайки текущего трека": "likes for the current track", "здесь режимы не меняются": "modes can't be changed here", "ничего не играет": "nothing is playing",
+  "Звук треков": "Track audio", "Свои треки": "Own tracks", "Вывод на телевизор": "Casting to a TV",
+  // окна других программ у краёв (look/dock.js)
+  "Окна других программ": "Other apps' windows", "Прилеплять окна к краям": "Snap windows to the edges",
+  "Перетащи окно браузера, Telegram или другой программы на окно приложения — у краёв появятся подсказки «Слева», «Справа», «Снизу». Отпусти у края — окно встанет туда, а приложение подвинется. Отведи окно от края — оно снова свободное. Растяни прилепленное окно за внутренний край — так меняется ширина. В следующий раз, если программа открыта, её окно встанет на прежнее место": "Drag a browser, Telegram or any other app's window onto this window — hints “Left”, “Right”, “Bottom” appear at the edges. Release it at an edge and the window takes that place while the app makes room. Drag it away from the edge to free it. Resize a snapped window by its inner edge to change the width. Next time, if that app is open, its window goes back to the same place",
+  "слева": "left", "справа": "right", "снизу": "bottom", "Снизу": "Bottom",
+  "Не получилось прилепить окно: {}": "Couldn't snap the window: {}",
+  "Ничего не прилеплено — перетащи окно другой программы к краю этого окна": "Nothing snapped — drag another app's window to an edge of this window",
+  "Окно": "Window", "Отцепить": "Release",
+  // «Любимое» на странице автора (pages/artist.js)
+  "Любимое": "Favorites", "Показать эти треки": "Show these tracks", "Любимое — прослушанное и лайки": "Favorites — played and liked",
+  "прослушано — {}": "played — {}", "в «Моей волне» — {}": "in My Wave — {}", "в лайках — {}": "liked — {}",
+  "Разрешения:": "Permissions:", "Разрешения:{}": "Permissions:{}", "Разрешения: {}": "Permissions: {}", "нет": "none", "чисто": "clean",
+  "телевизор не найден — поищи ещё раз": "TV not found — search again",
+  "своя страница": "own page", "пункты в меню трека": "track menu items", 
+  "звук треков": "track audio", "свои треки": "own tracks", "вывод на телевизор": "casting to a TV",
 });
 
 })();

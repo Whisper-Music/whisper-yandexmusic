@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-win-show"
+description = "Enables the win_show command without any pre-configured scope."
+commands.allow = ["win_show"]
+
+[[permission]]
+identifier = "deny-win-show"
+description = "Denies the win_show command without any pre-configured scope."
+commands.deny = ["win_show"]

@@ -939,6 +939,13 @@ fn read_part(f: &mut std::fs::File, start: u64, len: u64) -> std::io::Result<Vec
 /// Обработчик ymlocal://localhost/track/<id> (регистрируется в lib.rs).
 pub fn serve_local(app: &AppHandle, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let origin = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()).map(str::to_string);
+    // своя обложка трека (studio.rs: превью ролика YouTube, вырезанное в квадрат) — ymlocal://…/cover/studio-…
+    if let Some(id) = req.uri().path().strip_prefix("/cover/") {
+        return match crate::studio::cover_bytes(app, id) {
+            Some(b) => local_resp(StatusCode::OK, &origin).header(header::CONTENT_TYPE, "image/jpeg").body(b).unwrap_or_default(),
+            None => local_err(StatusCode::NOT_FOUND, "нет обложки", &origin),
+        };
+    }
     let Some(id) = req.uri().path().strip_prefix("/track/") else {
         return local_err(StatusCode::NOT_FOUND, "not found", &origin);
     };

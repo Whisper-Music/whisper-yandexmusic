@@ -380,8 +380,12 @@ pub(crate) fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
             WindowEvent::Resized(_) => {
                 power::on_resized(window);
                 winstate::changed(window.app_handle());
+                crate::dock::relayout(); // окна других программ у краёв — следом (dock.rs)
             }
-            WindowEvent::Moved(_) => winstate::changed(window.app_handle()),
+            WindowEvent::Moved(_) => {
+                winstate::changed(window.app_handle());
+                crate::dock::relayout();
+            }
             // перетаскивание файлов/папок в окно принимает Rust (bg.rs), а не веб-страница
             WindowEvent::DragDrop(ev) => bg::on_drag(window.app_handle(), ev),
             _ => {}

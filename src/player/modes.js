@@ -5,8 +5,10 @@ import { ICON, wReport } from "../app/base.js";
 const $ = (s) => document.querySelector(s);
 
 // «artist» — все треки артиста с его страницы (pages/artist.js): перемешиваются все, а не только загруженные 50
-const modesActive = () => !wave.on && (playCtx === "likes" || playCtx === "album" || playCtx === "playlist" || playCtx === "artist");
-const effRepeat = () => (modesActive() ? repeat : repeat === 2 ? 2 : 0);
+// «adhd» — мини-альбом (player/adhd.js): 2–4 трека всегда по кругу, если не включён повтор одного трека
+const adhdOn = () => !wave.on && playCtx === "adhd";
+const modesActive = () => !wave.on && (playCtx === "likes" || playCtx === "album" || playCtx === "playlist" || playCtx === "artist" || playCtx === "adhd");
+const effRepeat = () => (adhdOn() ? (repeat === 2 ? 2 : 1) : modesActive() ? repeat : repeat === 2 ? 2 : 0);
 function buildOrder() {
   order = queue.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -22,17 +24,17 @@ function nextIndex(auto) {
   if (shuffle) {
     if (orderFor !== queue || order.length !== queue.length || order[ordPos] !== current) buildOrder();
     if (ordPos + 1 < order.length) return order[ordPos + 1];
-    if (repeat === 1) { buildOrder(); return order.length > 1 ? order[1] : current; }
+    if (effRepeat() === 1) { buildOrder(); return order.length > 1 ? order[1] : current; }
     return -1;
   }
   if (current + 1 < queue.length) return current + 1;
-  return repeat === 1 ? 0 : -1;
+  return effRepeat() === 1 ? 0 : -1;
 }
 function prevIndex() {
   if (modesActive() && shuffle && orderFor === queue && order.length === queue.length && order[ordPos] === current) {
     return ordPos > 0 ? order[ordPos - 1] : current;
   }
-  if (modesActive() && repeat === 1 && current === 0) return queue.length - 1;
+  if (modesActive() && effRepeat() === 1 && current === 0) return queue.length - 1;
   return current - 1;
 }
 function saveModes() { try { localStorage.setItem("ym_modes", JSON.stringify({ shuffle, repeat })); } catch {} }
@@ -45,7 +47,7 @@ function updateModes() {
   sh.innerHTML = ICON.shuffle;
   rp.innerHTML = er === 2 ? ICON.repeatOne : ICON.repeat;
   sh.title = on ? (shuffle ? "Случайный порядок: включён" : "Случайный порядок") : "Случайный порядок доступен в альбомах, плейлистах, лайках и у артиста";
-  rp.title = on ? ["Повтор выключен", "Повтор всего списка", "Повтор трека"][repeat] : er === 2 ? "Повтор трека: включён" : "Повтор трека";
+  rp.title = adhdOn() ? (er === 2 ? "Повтор трека" : "Мини-альбом играет по кругу") : on ? ["Повтор выключен", "Повтор всего списка", "Повтор трека"][repeat] : er === 2 ? "Повтор трека: включён" : "Повтор трека";
   wReport({ modes: { available: on, shuffle: on && shuffle, repeat: er } });
 }
 // у артиста в очереди сначала только первые 50 треков — включили перемешивание, догружаются остальные (nextIndex сам

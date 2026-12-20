@@ -54,7 +54,8 @@
     x.onclick = (e) => { e.stopPropagation(); close(card); };
     const life = el("i", "life");
     card.append(ic, tx, x, life);
-    card.onclick = () => { inv("notify_ctl", { action: "open" }).catch(() => {}); close(card); };
+    // щелчок — открыть окно; у новинки — сразу её альбом или «Радар новинок» (n.act → событие notify-open)
+    card.onclick = () => { inv("notify_ctl", { action: "open", act: typeof n.act === "string" ? n.act : null }).catch(() => {}); close(card); };
     stack.append(card);
     // отсчёт — анимацией полоски: на наведении она на паузе, закончилась — карточка закрывается
     const a = life.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: LIFE, easing: "linear", fill: "forwards" });

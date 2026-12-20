@@ -36,6 +36,7 @@ import { GROUPS } from "../pages/wave.js";
     { id: "themes", name: "Загруженные темы", test: (k) => /^theme:[a-z0-9][a-z0-9-]{0,47}$/.test(k) },
     { id: "bg", name: "Фоны и обложки плейлистов", test: (k) => /^bg:[a-z0-9][a-z0-9-]{0,47}$/.test(k) || /^plcover:\d{1,20}:[\w-]{1,40}$/.test(k) },
     { id: "stats", name: "Статистика прослушиваний", test: (k) => k === "lstats:v1" },
+    { id: "fonts", name: "Свои шрифты", test: (k) => /^ufont:[0-9a-f]{16}$/.test(k) },     // look/userfonts.js
   ];
   const groupOf = (k) => GROUPS.find((g) => g.test(k))?.id || null;
 
