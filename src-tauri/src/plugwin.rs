@@ -193,7 +193,8 @@ fn own_by_desktop(w: &WebviewWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetWindowLongPtrW, GWLP_HWNDPARENT};
     let (Ok(h), Ok(desk)) = (w.hwnd(), unsafe { FindWindowW(w!("Progman"), None) }) else { return };
     unsafe {
-        SetWindowLongPtrW(HWND(h.0 as _), GWLP_HWNDPARENT, desk.0 as isize);
+        // `as _`: на 32-битной Windows SetWindowLongPtrW — это SetWindowLongW с i32, на 64-битной — isize
+        SetWindowLongPtrW(HWND(h.0 as _), GWLP_HWNDPARENT, desk.0 as _);
     }
 }
 
